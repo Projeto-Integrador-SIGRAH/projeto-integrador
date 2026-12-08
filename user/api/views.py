@@ -172,6 +172,7 @@ class PasswordResetRequestAPIView(APIView):
     authentication_classes = ()
     permission_classes = (AllowAny,)
 
+    # https://www.django-rest-framework.org/api-guide/throttling/#scopedratethrottle
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "password_reset_request"
 
@@ -273,6 +274,7 @@ class PasswordResetConfirmAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # docs.djangoproject.com/en/6.1/topics/auth/passwords/#integrating-validation
         try:
             validate_password(password, user=user)
         except DjangoValidationError as error:

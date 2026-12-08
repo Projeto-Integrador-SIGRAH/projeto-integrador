@@ -211,6 +211,7 @@ REST_FRAMEWORK = {
         # https://www.django-rest-framework.org/api-guide/permissions/#setting-the-permission-policy
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # https://www.django-rest-framework.org/api-guide/throttling/#scopedratethrottle
     "DEFAULT_THROTTLE_RATES": {
         "password_reset_request": "5/hour",
     },

@@ -1,6 +1,7 @@
 import secrets
 from datetime import timedelta
 
+# https://docs.djangoproject.com/en/6.1/topics/auth/passwords/#module-django.contrib.auth.hashers
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.mail import send_mail
 from django.db import transaction
@@ -31,6 +32,7 @@ def create_password_reset_request(user):
         expires_at=now + timedelta(minutes=10),
     )
 
+    # docs.djangoproject.com/en/6.1/topics/email/#send-mail
     sent = send_mail(
         subject="Recuperação de senha",
         message=(
@@ -73,6 +75,7 @@ def verify_password_reset_code(user, code):
 
     with transaction.atomic():
         reset_request = (
+            # docs.djangoproject.com/en/6.1/ref/models/querysets/#select-for-update
             PasswordResetRequest.objects
             .select_for_update()
             .filter(
@@ -157,6 +160,7 @@ def confirm_password_reset(user, reset_token, new_password):
         return False
 
     # Altera a senha do usuário.
+    # docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.set_password
     user.set_password(new_password)
     user.save(update_fields=["password"])
 
