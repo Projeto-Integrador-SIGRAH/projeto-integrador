@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager, PermissionsMixin
 from django.db import models
+from django.conf import settings 
 
 from user.permissions import GROUPS_TYPE
 
@@ -76,3 +77,19 @@ class User(AbstractUser, PermissionsMixin):
 
     def get_groups(self):
         return ", ".join(group.name for group in self.groups.all())
+
+class PasswordResetRequest(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="password_reset_requests",)
+    
+    code_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    reset_token_hash = models.CharField(max_length=128, blank=True)
+    reset_token_expires_at = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    invalidated_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"Recuperação de senha - {self.user.email}"

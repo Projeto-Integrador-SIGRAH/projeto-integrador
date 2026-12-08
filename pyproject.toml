@@ -14,6 +14,7 @@ dependencies = [
     "djangorestframework-simplejwt>=5.5.1",
     "gunicorn>=26.2.0",
     "psycopg[binary]>=3.2",
+    "python-dotenv>=1.2.4",
     "ruff>=0.16.9",
     "ruff-format>=0.5.4",
     "sqlparse==0.6.0",
