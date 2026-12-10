@@ -49,6 +49,11 @@ class CustomSvgRenderer(IconRenderer):
             "viewBox": "0 0 24 24",
             "stroke-width": "3",
         },
+        "arrow-left": {
+            "path": ("M19 12H5M12 19L5 12L12 5"),
+            "viewBox": "0 0 24 24",
+            "stroke-width": "3",
+        },
     }
 
     def get_tag(self):
