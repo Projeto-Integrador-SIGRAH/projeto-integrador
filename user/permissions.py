@@ -20,6 +20,7 @@ GROUPS_PERMISSIONS = {
         "alertas.add_alerta",
         "alertas.view_alerta",
         "alertas.change_alerta",
+        "alertas.delete_alerta",
     ],
     GROUPS_TYPE.ADMIN: [
         "user.add_user",

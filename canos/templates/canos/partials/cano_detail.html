@@ -5,7 +5,20 @@
     <header class="flex justify-between">
         <div class="flex flex-col">
             <h1 class="text-sm text-gray-600">Detalhes do Cano</h1>
-            <h2 class="text-4xl font-bold" data-campo="codigo">-</h2>
+            <div class="flex items-center gap-2">
+                <h2 class="text-4xl font-bold" data-campo="codigo">-</h2>
+                {% if perms.canos.delete_cano %}
+                    <button
+                        type="button"
+                        id="btn-excluir-cano"
+                        class="text-red-600 transition hover:text-red-800 cursor-pointer"
+                        aria-label="Excluir cano"
+                        title="Excluir cano"
+                    >
+                        {% icon "trash" %}
+                    </button>
+                {% endif %}
+            </div>
         </div>
         <div class="flex flex-col items-end justify-between gap-2">
             <button

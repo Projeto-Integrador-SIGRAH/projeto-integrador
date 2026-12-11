@@ -68,11 +68,8 @@ DJANGO_ICONS = {
         "search": {"name": "search", "renderer": "custom-svg", "title": "Pesquisar"},
         "plus": {"name": "plus", "renderer": "custom-svg", "title": "Adicionar"},
         "close": {"name": "close", "renderer": "custom-svg", "title": "Fechar"},
-        "arrow-left": {
-            "name": "arrow-left",
-            "renderer": "custom-svg",
-            "title": "Voltar",
-        },
+        "arrow-left": {"name": "arrow-left", "renderer": "custom-svg", "title": "Voltar"},
+        "trash": {"name": "trash", "renderer": "custom-svg", "title": "Excluir"},
     },
 }
 
