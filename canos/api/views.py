@@ -1,10 +1,8 @@
-from api.views import GenericModelViewSet
-from canos.models import Cano
-from alertas.models import Alerta
-
-from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
+
+from api.views import GenericModelViewSet
+from canos.models import Cano
 
 from .serializers import CanoSerializer
 
@@ -22,24 +20,17 @@ class CanoViewSet(GenericModelViewSet):
     def destroy(self, request, *args, **kwargs):
         cano = self.get_object()
 
-        if cano.alertas.exists():
+        if not cano.alertas.exists():
+            return super().destroy(request, *args, **kwargs)
 
-            with transaction.atomic():
-                cano.status = Cano.Status.INATIVO
-                cano.save(update_fields=["status"])
+        # Cano com alertas não é apagado: é inativado e os alertas em aberto
+        # são cancelados (ver Cano.save).
+        cano.inativar()
 
-                cano.alertas.filter(
-                    status__in=[
-                        Alerta.Status.ENVIADO,
-                        Alerta.Status.EM_RESOLUCAO,
-                    ]
-                ).update(status=Alerta.Status.CANCELADO)
-
-            return Response(
-                {"detail": "Cano inativado com sucesso. Os alertas em aberto foram cancelados."},
-                status=status.HTTP_200_OK,
-            )
-
-        return super().destroy(request, *args, **kwargs)
-
-    
+        return Response(
+            {
+                "detail": "Cano inativado com sucesso. "
+                "Os alertas em aberto foram cancelados."
+            },
+            status=status.HTTP_200_OK,
+        )

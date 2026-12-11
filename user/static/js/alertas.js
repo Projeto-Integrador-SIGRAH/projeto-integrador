@@ -160,10 +160,8 @@ tabelaAlertas?.addEventListener("click", (event) => {
     if (!alertaSelecionado) return;
 
 
-    const ehAutor = alertaPertenceAoUsuario(alertaSelecionado);
-
-    const podeEditar = podeEditarAlertas && ehAutor;
     const podeExcluir = alertaPodeSerExcluido(alertaSelecionado);
+    const podeEditar = podeEditarAlertas && podeExcluir;
 
     btnEditarAlerta?.classList.toggle("hidden", !podeEditar);
     btnEditarAlerta?.classList.toggle("flex", podeEditar);
@@ -383,7 +381,7 @@ function atualizarBotaoAtenderResolver(alerta) {
     if (!btnAtenderResolverAlerta) return;
 
     const status = alerta?.status;
-    const estaResolvido = !alerta || status === "RESOLVIDO";
+    const estaResolvido = !alerta || status === "RESOLVIDO" || status === "CANCELADO";
 
     btnAtenderResolverAlerta.classList.toggle("hidden", estaResolvido);
     btnAtenderResolverAlerta.classList.toggle("flex", !estaResolvido);
