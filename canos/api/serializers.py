@@ -9,12 +9,14 @@ class CanoSerializer(serializers.ModelSerializer):
         source="equipe_responsavel", read_only=True
     )
 
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
+
     class Meta:
         model = Cano
         fields = [  # noqa: RUF012
             "id",
             "codigo",
-            "coordenadas",
             "diametro",
             "tipo",
             "material",
@@ -27,6 +29,8 @@ class CanoSerializer(serializers.ModelSerializer):
             "atualizado_em",
             "observacoes",
             "user",
+            "status_display",
+            "tipo_display",
         ]
         read_only_fields = [  # noqa: RUF012
             "id",

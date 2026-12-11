@@ -5,6 +5,7 @@ const painelAlertas = document.querySelector("#painel-detalhe");
 const modalAlerta = document.querySelector("#modal-alerta");
 const modalAlertaTitle = modalAlerta?.querySelector("#titulo-modal-alerta");
 const formAlerta = document.querySelector("#form-alerta");
+const baseAlertaActionUrl = formAlerta?.getAttribute("action") || "";
 const btnCloseAlerta = modalAlerta?.querySelector("#close-button-modal");
 const btnFCloseAlertaDetalhe = painelAlertas?.querySelector("#close-button-detalhe-alerta");
 const btnAlertar = document.querySelector("#btnAlertar");
@@ -15,6 +16,27 @@ const formAtenderResolverAlerta = document.querySelector("#form-atender-resolver
 const labelAtenderResolverAlerta = btnAtenderResolverAlerta?.querySelector("#label-atender-resolver-alerta");
 
 const usuarioId = Number(tabelaAlertas?.dataset.userId);
+
+const coresStaus = {
+    "Enviado": ["bg-yellow-50", "border-yellow-600", "text-yellow-700"],
+    "Em resolução": ["bg-sky-100", "border-sky-600", "text-sky-700"],
+    "Resolvido": ["bg-sky-200", "border-sky-600", "text-sky-800"],
+    "Cancelado": ["bg-gray-200", "border-gray-500", "text-gray-700"],
+};
+
+const coresGravidade = {
+    "Alta": ["bg-red-50", "border-red-600", "text-red-600"],
+    "Média": ["bg-yellow-50", "border-yellow-600", "text-yellow-700"],
+    "Baixa": ["bg-gray-200", "border-gray-500", "text-gray-700"],
+};
+
+const todasClassesCorStatus = Object.values(coresStaus).flat();
+const todasClassesCorGravidade = Object.values(coresGravidade).flat();
+
+function aplicarCorBadge(elemento, statusDisplay, tipo) {
+    elemento.classList.remove(...todasClassesCorStatus, ...todasClassesCorGravidade);
+    elemento.classList.add(...(tipo === "status" ? coresStaus[statusDisplay] || ["bg-gray-100", "border-gray-400", "text-gray-600"] : coresGravidade[statusDisplay] || ["bg-gray-100", "border-gray-400", "text-gray-600"]));
+}
 
 const podeEditarAlertas =
     tabelaAlertas?.dataset.canEdit === "true";
@@ -35,7 +57,9 @@ btnAlertar?.addEventListener("click", (event) => {
     modoEdit = false;
 
     formAlerta.reset();
+    formAlerta.action = baseAlertaActionUrl;
     modalAlertaTitle.textContent = "Criar Alerta";
+    submitButtonAlerta.textContent = "Alertar";
     modalAlerta.showModal();
 });
 
@@ -52,8 +76,7 @@ btnEditarAlerta?.addEventListener("click", (event) => {
     formAlerta.reset();
     preencherFormulario(alertaSelecionado, formAlerta);
 
-    formAlerta.action = tabelaAlertas.dataset.apiUrl;
-    formAlerta.action += `${alertaSelecionado.id}/`;
+    formAlerta.action = `${baseAlertaActionUrl}${alertaSelecionado.id}/`;
 
     modalAlerta.showModal();
 });
@@ -102,35 +125,44 @@ function renderizarAlertas(alertas) {
         linha.classList.add(
             "border",
             "border-gray-200",
-            "cursor-pointer"
+            "cursor-pointer",
+            "hover:bg-yellow-200"
         );
 
         linha.dataset.alertaId = alerta.id;
 
         const campos = [
             alerta.cano_detalhes?.codigo ?? "-",
-            alerta.status,
-            alerta.gravidade?.split("_")[1],
-            alerta.tipo,
+            alerta.status_display,
+            alerta.gravidade_display,
+            alerta.tipo_display,
             alerta.reportado_em
                 ? formatarData(alerta.reportado_em)
                 : "-"
         ];
 
-        campos.forEach((valor) => {
+        campos.forEach((valor, index) => {
             const coluna = document.createElement("td");
-
             coluna.classList.add("px-3", "py-3", "text-sm");
-            coluna.textContent = valor ?? "-";
+
+            if (index === 1 || index === 2) {
+                const badge = document.createElement("span");
+                badge.className = "px-3 py-1 border rounded-full text-xs inline-block whitespace-nowrap";
+                badge.textContent = valor ?? "-";
+
+                const tipoBadge = index === 1 ? "status" : "gravidade";
+                aplicarCorBadge(badge, valor, tipoBadge);
+
+                coluna.appendChild(badge);
+            } else {
+                coluna.textContent = valor ?? "-";
+            }
 
             linha.appendChild(coluna);
         });
-
         tabelaAlertas.appendChild(linha);
     });
 }
-
-
 
 tabelaAlertas?.addEventListener("click", (event) => {
     const linha = event.target.closest("tr");
@@ -175,9 +207,17 @@ tabelaAlertas?.addEventListener("click", (event) => {
         }
 
         if (campo === "gravidade" && valor) {
-            valor = valor.split("_")[1];
+            valor = alertaSelecionado.gravidade_display;
+            aplicarCorBadge(elemento, valor, "gravidade");
         }
 
+        if (campo === "status" && valor) {
+            valor = alertaSelecionado.status_display;
+            aplicarCorBadge(elemento, valor, "status");
+        }
+        if (campo === "tipo" && valor) {
+            valor = alertaSelecionado.tipo_display;
+        }
         elemento.textContent = valor ?? "-";
     });
 
@@ -185,11 +225,13 @@ tabelaAlertas?.addEventListener("click", (event) => {
     const cardStatus = painelAlertas.querySelector("#card-status-detalhe");
 
     if (cardCodigo) {
-        cardCodigo.textContent = alertaSelecionado.cano_detalhes.codigo ?? "-";
+        cardCodigo.textContent = alertaSelecionado.cano_detalhes?.codigo ?? "-";
     }
 
     if (cardStatus) {
-        cardStatus.textContent = alertaSelecionado.status ?? "-";
+        const statusDisplay = alertaSelecionado.status_display;
+        cardStatus.textContent = statusDisplay ?? "-";
+        aplicarCorBadge(cardStatus, statusDisplay, "status");
     }
 
 

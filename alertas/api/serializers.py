@@ -15,6 +15,12 @@ class AlertaSerializer(serializers.ModelSerializer):
 
     cano_detalhes = CanoSerializer(source="cano", read_only=True)
 
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
+    gravidade_display = serializers.CharField(
+        source="get_gravidade_display", read_only=True
+    )
+
     class Meta:
         model = Alerta
         fields = [  # noqa: RUF012
@@ -28,6 +34,9 @@ class AlertaSerializer(serializers.ModelSerializer):
             "tipo",
             "descricao",
             "user",
+            "status_display",
+            "tipo_display",
+            "gravidade_display",
         ]
         read_only_fields = [  # noqa: RUF012
             "id",
