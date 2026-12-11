@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib.auth import get_user_model, login, logout
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
@@ -9,15 +11,30 @@ from rest_framework.exceptions import (
 )
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from canos.api.views import GenericModelViewSet
+from user.services import (
+    confirm_password_reset,
+    create_password_reset_request,
+    get_password_reset_block_reason,
+    verify_password_reset_code,
+)
 
-from .serializers import UserLoginSerializer, UserRegistrationSerializer, UserSerializer
+from .serializers import (
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    PasswordResetVerifySerializer,
+    UserLoginSerializer,
+    UserRegistrationSerializer,
+    UserSerializer,
+)
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 class UserLoginAPI(APIView):
@@ -153,5 +170,109 @@ class UserModelViewSet(GenericModelViewSet):
 
         return Response(
             {"detail": "Cadastro rejeitado com sucesso."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetRequestAPIView(APIView):
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    # https://www.django-rest-framework.org/api-guide/throttling/#scopedratethrottle
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "password_reset_request"
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+
+        user = User.objects.get_password_reset_eligible(email)
+
+        if user:
+            block_reason = get_password_reset_block_reason(user)
+            if block_reason:
+                return Response(
+                    {"detail": block_reason},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
+            try:
+                create_password_reset_request(user)
+            except Exception:
+                logger.exception(
+                    "Falha ao processar solicitação de recuperação de senha."
+                )
+
+        return Response(
+            {
+                "detail": (
+                    "Se existir uma conta elegível associada ao e-mail informado, "
+                    "você receberá um código de recuperação."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetVerifyAPIView(APIView):
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    def post(self, request):
+        serializer = PasswordResetVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+        code = serializer.validated_data["code"]
+
+        user = User.objects.get_password_reset_eligible(email)
+
+        if not user:
+            return Response(
+                {"detail": "Código inválido ou expirado."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        reset_token = verify_password_reset_code(user, code)
+
+        if not reset_token:
+            return Response(
+                {"detail": "Código inválido ou expirado."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {
+                "detail": "Código validado com sucesso.",
+                "reset_token": reset_token,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmAPIView(APIView):
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = serializer.validated_data["user"]
+
+        if not user or not confirm_password_reset(
+            user=user,
+            reset_token=serializer.validated_data["reset_token"],
+            new_password=serializer.validated_data["password"],
+        ):
+            return Response(
+                {"detail": "Token inválido ou expirado."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {"detail": "Senha redefinida com sucesso."},
             status=status.HTTP_200_OK,
         )

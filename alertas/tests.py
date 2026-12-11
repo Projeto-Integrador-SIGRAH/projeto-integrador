@@ -266,3 +266,25 @@ class AlertaAPITests(TestCase):
     def test_admin_does_not_have_add_alerta_permission(self):
         self.assertTrue(self.admin.has_perm("alertas.can_resolve_alerts"))
         self.assertFalse(self.admin.has_perm("alertas.add_alerta"))
+
+    def test_admin_group_gets_alertas_permission_even_with_stale_user_permission(self):
+        """
+        "can_resolve_alerts" já existiu no app "user". Se essa permissão antiga
+        continuar no banco, o grupo ADMIN ainda deve receber a do app "alertas".
+        """
+        from django.contrib.auth.models import Permission
+        from django.contrib.contenttypes.models import ContentType
+
+        from user.permissions import configure_role_groups
+
+        Permission.objects.create(
+            codename="can_resolve_alerts",
+            name="Pode resolver alertas",
+            content_type=ContentType.objects.get_for_model(User),
+        )
+
+        configure_role_groups(using="default")
+
+        admin = User.objects.get(pk=self.admin.pk)
+        self.assertTrue(admin.has_perm("alertas.can_resolve_alerts"))
+        self.assertFalse(admin.has_perm("alertas.add_alerta"))

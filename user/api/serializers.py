@@ -12,6 +12,25 @@ from user.permissions import GROUPS_TYPE
 User = get_user_model()
 
 
+class PasswordConfirmationMixin:
+    """
+    Confere se `password` e `confirm_password` são iguais e aplica os
+    validadores de senha do Django (AUTH_PASSWORD_VALIDATORS).
+    """
+
+    def validate_password_confirmation(self, attrs, user=None):
+        if attrs["password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError(
+                {"confirm_password": "As senhas não coincidem."}
+            )
+
+        # https://docs.djangoproject.com/en/6.1/topics/auth/passwords/#integrating-validation
+        try:
+            validate_password(attrs["password"], user=user)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": error.messages}) from error
+
+
 class UserLoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     # https://pt.stackoverflow.com/questions/272380/permitir-ou-n%C3%A3o-permitir-espa%C3%A7os-das-extremidades-em-senhas
@@ -32,7 +51,9 @@ class UserLoginSerializer(serializers.Serializer):
         return data
 
 
-class UserRegistrationSerializer(serializers.ModelSerializer):
+class UserRegistrationSerializer(
+    PasswordConfirmationMixin, serializers.ModelSerializer
+):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
     group = serializers.ChoiceField(
@@ -62,21 +83,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        if attrs["password"] != attrs["confirm_password"]:
-            raise serializers.ValidationError(
-                {"confirm_password": "As senhas não coincidem."}
-            )
-
         if attrs["group"] == GROUPS_TYPE.ADMIN and not attrs.get("matricula"):
             raise serializers.ValidationError(
                 {"matricula": "A matrícula é obrigatória para administradores."}
             )
 
         candidate = User(email=attrs["email"], nome=attrs["nome"])
-        try:
-            validate_password(attrs["password"], user=candidate)
-        except DjangoValidationError as error:
-            raise serializers.ValidationError({"password": error.messages}) from error
+        self.validate_password_confirmation(attrs, user=candidate)
 
         return attrs
 
@@ -125,3 +138,27 @@ class UserSerializer(serializers.ModelSerializer):
             "is_rejected",
             "groups",
         ]
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetVerifySerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.RegexField(
+        regex=r"^\d{6}$",
+        error_messages={"invalid": "O código deve conter exatamente 6 dígitos."},
+    )
+
+
+class PasswordResetConfirmSerializer(PasswordConfirmationMixin, serializers.Serializer):
+    email = serializers.EmailField()
+    reset_token = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        attrs["user"] = User.objects.get_password_reset_eligible(attrs["email"])
+        self.validate_password_confirmation(attrs, user=attrs["user"])
+        return attrs
