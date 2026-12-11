@@ -17,6 +17,9 @@ CANO_PERMISSIONS = {
 GROUPS_PERMISSIONS = {
     GROUPS_TYPE.CIDADAO: [
         "view_cano",
+        "add_alerta",
+        "view_alerta",
+        "change_alerta",
     ],
     GROUPS_TYPE.ADMIN: [
         "add_user",
@@ -27,6 +30,7 @@ GROUPS_PERMISSIONS = {
         "change_cano",
         "delete_cano",
         "view_cano",
+        "can_resolve_alerts",
     ],
 }
 
@@ -39,12 +43,13 @@ def configure_role_groups(*, using):
 
     for group_name, permission_codenames in GROUPS_PERMISSIONS.items():
         group, _ = Group.objects.using(using).get_or_create(name=group_name)
-        try:
-            group.permissions.set(
-                [permissions_by_codename[codename] for codename in permission_codenames]
-            )
-        except KeyError:
-            pass
+        group.permissions.set(
+            [
+                permissions_by_codename[codename]
+                for codename in permission_codenames
+                if codename in permissions_by_codename
+            ]
+        )
 
 
 class CustomPermissionClass:
