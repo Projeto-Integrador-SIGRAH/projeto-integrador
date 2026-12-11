@@ -36,7 +36,7 @@ class UserManager(BaseUserManager):
 
 # https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#substituting-a-custom-user-model
 class User(AbstractUser, PermissionsMixin):
-    """ "
+    """
     Custom user model.
     """
 
@@ -62,10 +62,6 @@ class User(AbstractUser, PermissionsMixin):
             (
                 "can_access_admin_management",
                 "Pode acessar o painel de gerenciamento de admins",
-            ),
-            (
-                "can_resolve_alerts",
-                "Pode resolver alertas",
             ),
         ]
 

@@ -1,4 +1,4 @@
-import {Map, TileLayer, FeatureGroup, Control, Polyline} from 'leaflet';
+import {Map, TileLayer, Polyline} from 'leaflet';
 
 document.addEventListener('DOMContentLoaded', function() {
     // https://leafletjs.com/reference-2.0.0.html#map
@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const closeButtonModal = document.querySelector('#close-button-modal');
     const form = document.querySelector("#form-cano");
 
-    const alertasLayerCheckbox = document.querySelector('#alertas-layer-checkbox');
     let zoomLevel = 15;
     const deltaCoords = 0.0001;
     let can_create_cano = false;
@@ -37,7 +36,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const coords = JSON.parse(cano.coordenadas);
             const latlngs = coords.map(coord => ({lat: coord[0], lng: coord[1]}));
             polyline_coords.push(...latlngs);
-            const polyline = new Polyline(latlngs, {color: 'blue'});
+            let color = cano.status === "MANUTENCAO" ? '#FFD700' : (cano.status === "INATIVO" ? 'red' : 'blue');
+            const polyline = new Polyline(latlngs, {color: color});
             polyline.addTo(map);
         });
     };

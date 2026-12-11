@@ -9,7 +9,9 @@ const btnCloseAlerta = modalAlerta?.querySelector("#close-button-modal");
 const btnFCloseAlertaDetalhe = painelAlertas?.querySelector("#close-button-detalhe-alerta");
 const btnAlertar = document.querySelector("#btnAlertar");
 const btnEditarAlerta = document.querySelector("#btn-editar-alerta");
-const submitButtonAlerta = formAlerta?.querySelector("#submit-button-alerta");
+const submitButtonAlerta = modalAlerta?.querySelector("#submit-button-alerta");
+const btnAtenderResolverAlerta = document.querySelector("#btn-atender-resolver-alerta");
+const formAtenderResolverAlerta = document.querySelector("#form-atender-resolver-alerta");
 
 const usuarioId = Number(tabelaAlertas?.dataset.userId);
 
@@ -33,10 +35,24 @@ btnAlertar?.addEventListener("click", (event) => {
 
     formAlerta.reset();
     modalAlertaTitle.textContent = "Criar Alerta";
-    submitButtonAlerta.textContent = "Alertar";
+    modalAlerta.showModal();
+});
+
+btnEditarAlerta?.addEventListener("click", (event) => {
+    event.preventDefault();
+
+    if (!alertaSelecionado) return;
+
+    modoEdit = true;
+
+    modalAlertaTitle.textContent = "Editar Alerta";
+    submitButtonAlerta.textContent = "Salvar";
+
+    formAlerta.reset();
+    preencherFormulario(alertaSelecionado, formAlerta);
 
     formAlerta.action = tabelaAlertas.dataset.apiUrl;
-    formAlerta.dataset.method = "POST";
+    formAlerta.action += `${alertaSelecionado.id}/`;
 
     modalAlerta.showModal();
 });
@@ -66,9 +82,6 @@ async function listarAlertas() {
         alertas = await response.json();
 
         renderizarAlertas(alertas);
-
-        console.log(alertas);
-
     } catch (error) {
         console.error(error);
     }
@@ -94,7 +107,7 @@ function renderizarAlertas(alertas) {
         linha.dataset.alertaId = alerta.id;
 
         const campos = [
-            alerta.codigo,
+            alerta.cano_detalhes?.codigo ?? "-",
             alerta.status,
             alerta.gravidade?.split("_")[1],
             alerta.tipo,
@@ -150,6 +163,16 @@ tabelaAlertas?.addEventListener("click", (event) => {
     btnEditarAlerta?.classList.toggle("hidden", !podeEditar);
     btnEditarAlerta?.classList.toggle("flex", podeEditar);
 
+    alerta_status = alertaSelecionado.status;
+    is_resolved = alerta_status === "RESOLVIDO";
+
+    btnAtenderResolverAlerta?.classList.toggle("hidden", is_resolved);
+    btnAtenderResolverAlerta?.classList.toggle("flex", !is_resolved);
+
+    if (alerta_status == "EM_RESOLUCAO") {
+        btnAtenderResolverAlerta.textContent = "Finalizar";
+    }
+
     painelAlertas.querySelectorAll("[data-campo]").forEach((elemento) => {
         const campo = elemento.dataset.campo;
         let valor = alertaSelecionado[campo];
@@ -169,7 +192,7 @@ tabelaAlertas?.addEventListener("click", (event) => {
     const cardStatus = painelAlertas.querySelector("#card-status-detalhe");
 
     if (cardCodigo) {
-        cardCodigo.textContent = alertaSelecionado.codigo ?? "-";
+        cardCodigo.textContent = alertaSelecionado.cano_detalhes.codigo ?? "-";
     }
 
     if (cardStatus) {
@@ -216,12 +239,12 @@ formAlerta?.addEventListener("submit", async (event) => {
     if (!modoEdit) {
         if (!window.canoSelecionado) return;
 
-        payload.codigo_id = window.canoSelecionado.id;
+        payload.cano = window.canoSelecionado.id;
     }
 
     try {
         const response = await fetch(formAlerta.action, {
-            method: formAlerta.dataset.method,
+            method: modoEdit ? "PATCH" : "POST",
             headers: {
                 "Content-Type": "application/json",
                 "Accept": "application/json",
@@ -243,9 +266,6 @@ formAlerta?.addEventListener("submit", async (event) => {
 
         modoEdit = false;
 
-        formAlerta.action = tabelaAlertas.dataset.apiUrl;
-        formAlerta.dataset.method = "POST";
-
         await listarAlertas();
 
         if (alertaIdAtualizado) {
@@ -266,25 +286,42 @@ formAlerta?.addEventListener("submit", async (event) => {
     }
 });
 
-btnEditarAlerta?.addEventListener("click", (event) => {
+formAtenderResolverAlerta?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     if (!alertaSelecionado) return;
 
-    modoEdit = true;
+    path = "atender"
 
-    modalAlertaTitle.textContent = "Editar Alerta";
-    submitButtonAlerta.textContent = "Salvar";
+    if (alertaSelecionado.status === "EM_RESOLUCAO") {
+        path = "resolver"
+    }
 
-    formAlerta.reset();
-    preencherFormulario(alertaSelecionado, formAlerta);
+    try {
+        const response = await fetch(
+            `${formAtenderResolverAlerta.action}${alertaSelecionado.id}/${path}/`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": formAtenderResolverAlerta.querySelector('[name="csrfmiddlewaretoken"]').value,
+                },
+            }
+        );
+        const data = await response.json();
 
-    formAlerta.action = tabelaAlertas.dataset.apiUrl;
-    formAlerta.action += `${alertaSelecionado.id}/`;
+        if (!response.ok) {
+            console.error("Erro ao atender alerta:", data);
+            return;
+        }
 
-    formAlerta.dataset.method = "PATCH";
+        window.location.reload();
 
-    modalAlerta.showModal();
+
+    } catch (error) {
+        console.error("Erro na requisição:", error);
+    }
 });
 
 function preencherFormulario(dados, formulario) {

@@ -8,6 +8,7 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
         return (
             request.user.groups.filter(name="CIDADAO").exists()
             and obj.user == request.user
+            or request.user.groups.filter(name="ADMIN").exists()
         )
 
 

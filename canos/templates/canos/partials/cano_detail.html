@@ -84,7 +84,7 @@
                 <span>{% icon "edit" %}</span>Editar
             </button>
         {% endif %}
-        {% if perms.alertas.add_alerta %}
+        {% if perms.alertas.add_alerta and "CIDADAO" == user.groups.first.name %}
                 <button type="button"
                 href="#"
                 class="flex self-center items-center gap-2 font-bold bg-yellow-500 hover:bg-yellow-600 transition duration-200 rounded-2xl px-10 py-2 drop-shadow-lg mt-6 text-black cursor-pointer"

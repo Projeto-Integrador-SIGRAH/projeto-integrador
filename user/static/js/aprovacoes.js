@@ -197,7 +197,6 @@ tabelaPendentes.addEventListener("click", (event) => {
     adminId = linha.dataset.adminId;
     action = botao.dataset.action;
     let colors = confirmActionModal.querySelectorAll(".bg-sky-600, .bg-red-600")
-    console.log(colors)
 
     if (action == "approve") {
         confirmActionModalTitle.textContent = "Aprovar Administrador"

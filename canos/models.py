@@ -1,5 +1,6 @@
 from django.db import models
 
+from canos.validators import validate_data_instalacao
 from user.models import User
 
 
@@ -40,7 +41,7 @@ class Cano(models.Model):
     equipe_responsavel = models.ForeignKey(
         Equipe, on_delete=models.DO_NOTHING, null=True, blank=True
     )
-    data_instalacao = models.DateField()
+    data_instalacao = models.DateField(validators=[validate_data_instalacao])
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
     observacoes = models.TextField(blank=True, null=True)

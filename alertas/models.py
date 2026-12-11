@@ -5,7 +5,6 @@ from canos.models import Cano
 from user.models import User
 
 
-# Create your models here.
 class Alerta(models.Model):
     class Status(models.TextChoices):
         ENVIADO = "ENVIADO", "Enviado"
@@ -23,10 +22,7 @@ class Alerta(models.Model):
         OBSTRUCAO = "OBSTRUCAO", "Obstrução"
         OUTRO = "OUTRO", "Outro"
 
-    codigo = models.ForeignKey(
-        Cano, on_delete=models.PROTECT, related_name="alertas_codigo"
-    )
-    coordenadas = models.CharField(max_length=50, blank=True)
+    cano = models.ForeignKey(Cano, on_delete=models.PROTECT, related_name="alertas")
     reportado_em = models.DateTimeField(auto_now_add=True)
     status = models.CharField(
         max_length=15, choices=Status.choices, default=Status.ENVIADO
@@ -48,9 +44,7 @@ class Alerta(models.Model):
             ),
         ]
     )
-    user = models.ForeignKey(
-        User, on_delete=models.PROTECT, related_name="alertas_user"
-    )
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="alertas")
     # https://docs.djangoproject.com/en/6.1/ref/validators/
 
     def __str__(self):
@@ -58,3 +52,6 @@ class Alerta(models.Model):
 
     class Meta:
         ordering = ["gravidade", "-reportado_em", "tipo"]  #  noqa: RUF012
+        permissions = [  # noqa: RUF012
+            ("can_resolve_alerts", "Pode resolver alertas"),
+        ]

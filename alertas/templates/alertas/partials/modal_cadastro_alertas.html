@@ -25,7 +25,7 @@
         <form
             id="form-alerta"
             action="{% url 'api:alerta-list' %}"
-            method="post"
+            method="POST"
             class="mt-6 flex flex-col gap-4 w-full"
         >
             {% csrf_token %}
@@ -79,7 +79,7 @@
             <button
                 type="submit"
                 id="submit-button-alerta"
-                class="p-1 w-full rounded-full bg-yellow-400 text-xl text-white transition hover:bg-yellow-500 cursor-pointer"
+                class="p-1 w-full rounded-full bg-yellow-400 text-xl transition hover:bg-yellow-500 cursor-pointer"
             >
                 Alertar
             </button>

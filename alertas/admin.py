@@ -9,9 +9,8 @@ from .models import Alerta
 class AlertaAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "codigo",
+        "cano",
         "tipo",
-        "coordenadas",
         "status",
         "gravidade",
         "reportado_em",

@@ -34,6 +34,8 @@ class AlertaForm(ModelForm):
                 attrs={
                     "placeholder": "Adicione uma descrição detalhada do alerta (entre 20 e 250 caracteres)",
                     "class": INPUT_CLASS,
+                    "minlength": 20,
+                    "maxlength": 250,
                 }
             ),
         }
