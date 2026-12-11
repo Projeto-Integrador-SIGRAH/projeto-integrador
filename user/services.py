@@ -33,19 +33,15 @@ def create_password_reset_request(user):
     )
 
     # docs.djangoproject.com/en/6.1/topics/email/#send-mail
-    sent = send_mail(
+    send_mail(
         subject="Recuperação de senha",
         message=(
-            f"Seu código de recuperação é: {code}\n\n"
-            "Esse código expira em 10 minutos."
+            f"Seu código de recuperação é: {code}\n\nEsse código expira em 10 minutos."
         ),
         from_email=None,
         recipient_list=[user.email],
         fail_silently=False,
     )
-
-    if sent != 1:
-        raise RuntimeError("Não foi possível enviar o código de recuperação.")
 
     return reset_request
 
@@ -61,12 +57,10 @@ def can_request_password_reset(user):
     if recent_requests.count() >= 5:
         return False
 
-    if recent_requests.filter(
+    # Intervalo mínimo de 5 minutos entre solicitações.
+    return not recent_requests.filter(
         created_at__gte=now - timedelta(minutes=5)
-    ).exists():
-        return False
-
-    return True
+    ).exists()
 
 
 def verify_password_reset_code(user, code):
@@ -76,8 +70,7 @@ def verify_password_reset_code(user, code):
     with transaction.atomic():
         reset_request = (
             # docs.djangoproject.com/en/6.1/ref/models/querysets/#select-for-update
-            PasswordResetRequest.objects
-            .select_for_update()
+            PasswordResetRequest.objects.select_for_update()
             .filter(
                 user=user,
                 used_at__isnull=True,
@@ -92,20 +85,13 @@ def verify_password_reset_code(user, code):
         if reset_request is None:
             return None
 
-        if reset_request.attempts >= max_attempts:
-            reset_request.invalidated_at = now
-            reset_request.save(update_fields=["invalidated_at"])
-            return None
-
         if not check_password(code, reset_request.code_hash):
             reset_request.attempts += 1
 
             if reset_request.attempts >= max_attempts:
                 reset_request.invalidated_at = now
 
-            reset_request.save(
-                update_fields=["attempts", "invalidated_at"]
-            )
+            reset_request.save(update_fields=["attempts", "invalidated_at"])
             return None
 
         reset_token = secrets.token_urlsafe(32)
@@ -130,8 +116,7 @@ def confirm_password_reset(user, reset_token, new_password):
     now = timezone.now()
 
     reset_request = (
-        PasswordResetRequest.objects
-        .select_for_update()
+        PasswordResetRequest.objects.select_for_update()
         .filter(
             user=user,
             verified_at__isnull=False,
@@ -167,17 +152,13 @@ def confirm_password_reset(user, reset_token, new_password):
     # Marca a solicitação como utilizada.
     reset_request.used_at = now
     reset_request.reset_token_hash = ""
-    reset_request.save(
-        update_fields=["used_at", "reset_token_hash"]
-    )
+    reset_request.save(update_fields=["used_at", "reset_token_hash"])
 
     # Invalida outras solicitações pendentes do usuário.
     PasswordResetRequest.objects.filter(
         user=user,
         used_at__isnull=True,
         invalidated_at__isnull=True,
-    ).exclude(
-        pk=reset_request.pk
-    ).update(invalidated_at=now)
+    ).exclude(pk=reset_request.pk).update(invalidated_at=now)
 
     return True

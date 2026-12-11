@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('user', '0009_passwordresetrequest'),
+        ("user", "0009_passwordresetrequest"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='passwordresetrequest',
-            name='invalidated_at',
+            model_name="passwordresetrequest",
+            name="invalidated_at",
             field=models.DateTimeField(blank=True, null=True),
         ),
     ]

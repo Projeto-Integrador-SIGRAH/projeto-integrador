@@ -1,10 +1,14 @@
-from django.utils import timezone
 from rest_framework import serializers
 
 from canos.models import Cano
 
 
 class CanoSerializer(serializers.ModelSerializer):
+    material_nome = serializers.StringRelatedField(source="material", read_only=True)
+    equipe_responsavel_nome = serializers.StringRelatedField(
+        source="equipe_responsavel", read_only=True
+    )
+
     class Meta:
         model = Cano
         fields = [  # noqa: RUF012
@@ -14,12 +18,14 @@ class CanoSerializer(serializers.ModelSerializer):
             "diametro",
             "tipo",
             "material",
+            "material_nome",
             "status",
-            "responsavel",
+            "equipe_responsavel",
+            "equipe_responsavel_nome",
             "data_instalacao",
             "criado_em",
             "atualizado_em",
-            "observacao",
+            "observacoes",
             "user",
         ]
         read_only_fields = [  # noqa: RUF012
@@ -31,13 +37,9 @@ class CanoSerializer(serializers.ModelSerializer):
         # https://www.django-rest-framework.org/api-guide/serializers/#specifying-fields-explicitly
 
     def validate_codigo(self, value):
-        if Cano.objects.filter(codigo__iexact=value).exists() and self.instance is None:
+        canos = Cano.objects.filter(codigo__iexact=value)
+        if self.instance is not None:
+            canos = canos.exclude(pk=self.instance.pk)
+        if canos.exists():
             raise serializers.ValidationError("Já existe um cano com esse código.")
-        return value
-
-    def validate_data_instalacao(self, value):
-        if value > timezone.now().date():
-            raise serializers.ValidationError(
-                "A data de instalação não pode ser futura"
-            )
         return value

@@ -1,8 +1,8 @@
-from django.urls import reverse
-from core.views import AuthenticatedView
-from django.views.generic import TemplateView
 from django.contrib.auth.mixins import PermissionRequiredMixin
+from django.urls import reverse
+from django.views.generic import TemplateView
 
+from core.views import AuthenticatedView
 from user.permissions import GROUPS_TYPE
 
 from .forms import UserLoginForm, UserRegistrationForm
@@ -49,6 +49,6 @@ class AprovacoesView(PermissionRequiredMixin, AuthenticatedView):
     template_name = "user/aprovações.html"
     permission_required = "user.can_access_admin_management"
 
+
 class ResetPasswordView(TemplateView):
     template_name = "user/reset_password.html"
-

@@ -5,10 +5,6 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-from dotenv import load_dotenv
-
-load_dotenv(BASE_DIR / ".env")
-
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
@@ -72,7 +68,11 @@ DJANGO_ICONS = {
         "search": {"name": "search", "renderer": "custom-svg", "title": "Pesquisar"},
         "plus": {"name": "plus", "renderer": "custom-svg", "title": "Adicionar"},
         "close": {"name": "close", "renderer": "custom-svg", "title": "Fechar"},
-        "arrow-left": {"name": "arrow-left", "renderer": "custom-svg", "title": "Voltar"},
+        "arrow-left": {
+            "name": "arrow-left",
+            "renderer": "custom-svg",
+            "title": "Voltar",
+        },
     },
 }
 
@@ -171,18 +171,18 @@ STORAGES = {
 
 MAILERS = {
     "default": {
-        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "BACKEND": os.getenv("EMAIL_BACKEND"),
         "OPTIONS": {
-            "host": "smtp.gmail.com",
-            "port": 587,
-            "use_tls": True,
+            "host": os.getenv("EMAIL_HOST"),
+            "port": int(os.getenv("EMAIL_PORT")) if os.getenv("EMAIL_PORT") else None,
+            "use_tls": os.getenv("EMAIL_USE_TLS") == "True",
             "username": os.getenv("EMAIL_HOST_USER"),
             "password": os.getenv("EMAIL_HOST_PASSWORD"),
         },
     },
 }
 
-DEFAULT_FROM_EMAIL = os.getenv("EMAIL_HOST_USER")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 
 # Auth
 LOGIN_URL = "user:login"
