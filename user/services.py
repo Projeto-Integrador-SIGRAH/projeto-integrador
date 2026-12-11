@@ -1,3 +1,4 @@
+import math
 import secrets
 from datetime import timedelta
 
@@ -46,7 +47,15 @@ def create_password_reset_request(user):
     return reset_request
 
 
-def can_request_password_reset(user):
+REQUEST_COOLDOWN = timedelta(minutes=5)
+MAX_REQUESTS_PER_HOUR = 5
+
+
+def get_password_reset_block_reason(user):
+    """
+    Retorna a mensagem de erro se o usuário ainda não pode pedir um novo
+    código, ou None se a solicitação é permitida.
+    """
     now = timezone.now()
 
     recent_requests = PasswordResetRequest.objects.filter(
@@ -54,13 +63,26 @@ def can_request_password_reset(user):
         created_at__gte=now - timedelta(hours=1),
     )
 
-    if recent_requests.count() >= 5:
-        return False
+    if recent_requests.count() >= MAX_REQUESTS_PER_HOUR:
+        return (
+            "Você atingiu o limite de solicitações de recuperação de senha. "
+            "Tente novamente mais tarde."
+        )
 
     # Intervalo mínimo de 5 minutos entre solicitações.
-    return not recent_requests.filter(
-        created_at__gte=now - timedelta(minutes=5)
-    ).exists()
+    last_request = recent_requests.filter(
+        created_at__gte=now - REQUEST_COOLDOWN
+    ).first()
+
+    if last_request:
+        remaining = last_request.created_at + REQUEST_COOLDOWN - now
+        minutes = max(1, math.ceil(remaining.total_seconds() / 60))
+        return (
+            "Uma recuperação de senha foi solicitada recentemente para esta conta. "
+            f"Aguarde {minutes} minuto(s) para solicitar novamente."
+        )
+
+    return None
 
 
 def verify_password_reset_code(user, code):

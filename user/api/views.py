@@ -18,9 +18,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from canos.api.views import GenericModelViewSet
 from user.services import (
-    can_request_password_reset,
     confirm_password_reset,
     create_password_reset_request,
+    get_password_reset_block_reason,
     verify_password_reset_code,
 )
 
@@ -190,7 +190,14 @@ class PasswordResetRequestAPIView(APIView):
 
         user = User.objects.get_password_reset_eligible(email)
 
-        if user and can_request_password_reset(user):
+        if user:
+            block_reason = get_password_reset_block_reason(user)
+            if block_reason:
+                return Response(
+                    {"detail": block_reason},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
             try:
                 create_password_reset_request(user)
             except Exception:

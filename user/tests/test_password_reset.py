@@ -11,7 +11,10 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from user.models import PasswordResetRequest
-from user.services import can_request_password_reset, create_password_reset_request
+from user.services import (
+    create_password_reset_request,
+    get_password_reset_block_reason,
+)
 
 User = get_user_model()
 
@@ -185,19 +188,45 @@ class PasswordResetRequestTests(PasswordResetTestCase):
         response = self.verify(self.last_code())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_cooldown_of_five_minutes_between_requests(self):
+    def test_new_request_within_five_minutes_returns_error(self):
         self.request_code()
         self.assertEqual(len(mail.outbox), 1)
 
-        # Segunda solicitação dentro de 5 minutos: resposta igual, sem e-mail.
+        # Segunda solicitação dentro de 5 minutos: erro e nenhum e-mail novo.
         response = self.request_code()
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertIn("Aguarde 5 minuto(s)", response.data["detail"])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(PasswordResetRequest.objects.count(), 1)
+
+    def test_cooldown_message_shows_remaining_minutes(self):
+        self.request_code()
+        PasswordResetRequest.objects.update(
+            created_at=timezone.now() - timedelta(minutes=3, seconds=30)
+        )
+
+        response = self.request_code()
+
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertIn("Aguarde 2 minuto(s)", response.data["detail"])
+
+    def test_cooldown_also_applies_after_a_completed_reset(self):
+        self.confirm(self.get_reset_token())
+
+        response = self.request_code()
+
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_can_request_again_after_five_minutes(self):
+        self.request_code()
         PasswordResetRequest.objects.update(
             created_at=timezone.now() - timedelta(minutes=6)
         )
-        self.request_code()
+
+        response = self.request_code()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(mail.outbox), 2)
 
     def test_limit_of_five_requests_per_hour_per_user(self):
@@ -207,17 +236,21 @@ class PasswordResetRequestTests(PasswordResetTestCase):
             PasswordResetRequest.objects.filter(pk=reset_request.pk).update(
                 created_at=now - timedelta(minutes=minutes)
             )
-        self.assertTrue(can_request_password_reset(self.user))
+        self.assertIsNone(get_password_reset_block_reason(self.user))
 
         reset_request = create_password_reset_request(self.user)
         PasswordResetRequest.objects.filter(pk=reset_request.pk).update(
             created_at=now - timedelta(minutes=50)
         )
-        self.assertFalse(can_request_password_reset(self.user))
+        self.assertIn("limite", get_password_reset_block_reason(self.user))
+
+        response = self.request_code()
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertIn("limite", response.data["detail"])
 
         # Solicitações com mais de 1 hora não contam.
         PasswordResetRequest.objects.update(created_at=now - timedelta(hours=2))
-        self.assertTrue(can_request_password_reset(self.user))
+        self.assertIsNone(get_password_reset_block_reason(self.user))
 
     def test_request_endpoint_is_throttled_by_ip(self):
         for _ in range(5):
