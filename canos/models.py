@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 
 from canos.validators import validate_data_instalacao
 from user.models import User
@@ -49,6 +49,29 @@ class Cano(models.Model):
 
     def __str__(self):
         return self.codigo
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        status_salvo = update_fields is None or "status" in update_fields
+
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+
+            if status_salvo and self.status == self.Status.INATIVO:
+                self.cancelar_alertas_abertos()
+
+    def inativar(self):
+        self.status = self.Status.INATIVO
+        self.save(update_fields=["status", "atualizado_em"])
+
+    def cancelar_alertas_abertos(self):
+        """ "
+        Cancela todos os alertas abertos (ENVIADO ou EM_RESOLUCAO) associados a este cano.
+        """
+        Alerta = self.alertas.model
+        return self.alertas.filter(status__in=Alerta.STATUS_ABERTOS).update(
+            status=Alerta.Status.CANCELADO
+        )
 
     class Meta:
         ordering = ["-data_instalacao"]  #  noqa: RUF012
