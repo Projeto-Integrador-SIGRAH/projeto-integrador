@@ -43,25 +43,24 @@ class AlertaSerializer(serializers.ModelSerializer):
             cano = self.instance.cano if self.instance else None
         user = self.context["request"].user
 
-        print(self.instance)
+        if is_editing:
+            return data
 
         can_not_create_alerta = Cano.objects.filter(
             Q(status=Cano.Status.INATIVO) | Q(status=Cano.Status.MANUTENCAO),
             id=cano.id,
         ).exists()
 
-        hoje = timezone.now().date()
+        hoje = timezone.localdate()
         limite_alerta = 5
         alerta_existente = (
-            Alerta.objects.filter(cano=cano, user=user, reportado_em=hoje)
+            Alerta.objects.filter(cano=cano, user=user, reportado_em__date=hoje)
             .exclude(status=Alerta.Status.RESOLVIDO)
             .count()
             >= limite_alerta
         )
 
-        print(f"Can create alerta: {can_not_create_alerta}")
-        print(f"Alerta existente: {alerta_existente}")
-        if (can_not_create_alerta and not is_editing) or alerta_existente:
+        if can_not_create_alerta or alerta_existente:
             raise serializers.ValidationError(
                 "Não é possível criar um alerta para este cano. Verifique se o cano está em operação ou manutenção e se você já não atingiu o limite de alertas para hoje."
             )

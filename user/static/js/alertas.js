@@ -12,6 +12,7 @@ const btnEditarAlerta = document.querySelector("#btn-editar-alerta");
 const submitButtonAlerta = modalAlerta?.querySelector("#submit-button-alerta");
 const btnAtenderResolverAlerta = document.querySelector("#btn-atender-resolver-alerta");
 const formAtenderResolverAlerta = document.querySelector("#form-atender-resolver-alerta");
+const labelAtenderResolverAlerta = btnAtenderResolverAlerta?.querySelector("#label-atender-resolver-alerta");
 
 const usuarioId = Number(tabelaAlertas?.dataset.userId);
 
@@ -163,15 +164,7 @@ tabelaAlertas?.addEventListener("click", (event) => {
     btnEditarAlerta?.classList.toggle("hidden", !podeEditar);
     btnEditarAlerta?.classList.toggle("flex", podeEditar);
 
-    alerta_status = alertaSelecionado.status;
-    is_resolved = alerta_status === "RESOLVIDO";
-
-    btnAtenderResolverAlerta?.classList.toggle("hidden", is_resolved);
-    btnAtenderResolverAlerta?.classList.toggle("flex", !is_resolved);
-
-    if (alerta_status == "EM_RESOLUCAO") {
-        btnAtenderResolverAlerta.textContent = "Finalizar";
-    }
+    atualizarBotaoAtenderResolver(alertaSelecionado);
 
     painelAlertas.querySelectorAll("[data-campo]").forEach((elemento) => {
         const campo = elemento.dataset.campo;
@@ -291,11 +284,7 @@ formAtenderResolverAlerta?.addEventListener("submit", async (event) => {
 
     if (!alertaSelecionado) return;
 
-    path = "atender"
-
-    if (alertaSelecionado.status === "EM_RESOLUCAO") {
-        path = "resolver"
-    }
+    const path = alertaSelecionado.status === "EM_RESOLUCAO" ? "resolver" : "atender";
 
     try {
         const response = await fetch(
@@ -323,6 +312,21 @@ formAtenderResolverAlerta?.addEventListener("submit", async (event) => {
         console.error("Erro na requisição:", error);
     }
 });
+
+function atualizarBotaoAtenderResolver(alerta) {
+    if (!btnAtenderResolverAlerta) return;
+
+    const status = alerta?.status;
+    const estaResolvido = !alerta || status === "RESOLVIDO";
+
+    btnAtenderResolverAlerta.classList.toggle("hidden", estaResolvido);
+    btnAtenderResolverAlerta.classList.toggle("flex", !estaResolvido);
+
+    if (labelAtenderResolverAlerta) {
+        labelAtenderResolverAlerta.textContent =
+            status === "EM_RESOLUCAO" ? "Finalizar" : "Atender";
+    }
+}
 
 function preencherFormulario(dados, formulario) {
     Object.entries(dados).forEach(([campo, valor]) => {

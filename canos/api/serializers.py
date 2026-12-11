@@ -4,8 +4,10 @@ from canos.models import Cano
 
 
 class CanoSerializer(serializers.ModelSerializer):
-    equipe_responsavel = serializers.StringRelatedField()
-    material = serializers.StringRelatedField()
+    material_nome = serializers.StringRelatedField(source="material", read_only=True)
+    equipe_responsavel_nome = serializers.StringRelatedField(
+        source="equipe_responsavel", read_only=True
+    )
 
     class Meta:
         model = Cano
@@ -16,8 +18,10 @@ class CanoSerializer(serializers.ModelSerializer):
             "diametro",
             "tipo",
             "material",
+            "material_nome",
             "status",
             "equipe_responsavel",
+            "equipe_responsavel_nome",
             "data_instalacao",
             "criado_em",
             "atualizado_em",
@@ -31,3 +35,11 @@ class CanoSerializer(serializers.ModelSerializer):
             "user",
         ]
         # https://www.django-rest-framework.org/api-guide/serializers/#specifying-fields-explicitly
+
+    def validate_codigo(self, value):
+        canos = Cano.objects.filter(codigo__iexact=value)
+        if self.instance is not None:
+            canos = canos.exclude(pk=self.instance.pk)
+        if canos.exists():
+            raise serializers.ValidationError("Já existe um cano com esse código.")
+        return value

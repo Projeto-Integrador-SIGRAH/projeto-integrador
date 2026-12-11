@@ -12,4 +12,20 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
         )
 
 
+class CanResolveAlerts(permissions.BasePermission):
+    """
+    Permite atender e finalizar alertas para quem tem a permissão
+    ``alertas.can_resolve_alerts``, sem exigir ``add_alerta``.
+    """
+
+    message = "Você não tem permissão para resolver alertas."
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.has_perm("alertas.can_resolve_alerts")
+        )
+
+
 # https://www.django-rest-framework.org/api-guide/permissions/#custom-permissions
