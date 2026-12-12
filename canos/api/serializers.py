@@ -17,6 +17,7 @@ class CanoSerializer(serializers.ModelSerializer):
         fields = [  # noqa: RUF012
             "id",
             "codigo",
+            "coordenadas",
             "diametro",
             "tipo",
             "material",

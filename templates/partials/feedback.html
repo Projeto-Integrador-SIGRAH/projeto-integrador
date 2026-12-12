@@ -1,0 +1,14 @@
+{% load static %}
+<div
+    id="feedback-container"
+    popover="manual"
+    class="fixed m-0 w-full max-w-sm overflow-visible border-0 bg-transparent p-0"
+    style="inset: 1rem 1rem auto auto;"
+    aria-live="polite"
+>
+    <div id="feedback-lista" class="flex flex-col gap-3"></div>
+    {% for message in messages %}
+        <span hidden data-feedback-inicial data-tipo="{% if message.level_tag == 'error' %}erro{% elif message.level_tag == 'warning' %}aviso{% elif message.level_tag == 'info' or message.level_tag == 'debug' %}info{% else %}sucesso{% endif %}">{{ message }}</span>
+    {% endfor %}
+</div>
+<script type="module" src="{% static 'js/feedback.js' %}"></script>

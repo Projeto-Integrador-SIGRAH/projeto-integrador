@@ -57,8 +57,8 @@ class Alerta(models.Model):
     class Meta:
         ordering = [  # noqa: RUF012
             Case(
-                When(status="RESOLVIDO", then=Value(1)),
-                default=Value(0),
+                When(status__in=["ENVIADO", "EM_RESOLUCAO"], then=Value(0)),
+                default=Value(1),
                 output_field=IntegerField(),
             ),
             Case(
