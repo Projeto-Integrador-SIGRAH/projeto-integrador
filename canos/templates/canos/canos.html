@@ -7,9 +7,9 @@
     <section class="flex flex-col gap-4 p-6">
         <h1 class="text-xl font-bold text-sky-950">Canos</h1>
 
-        <form id="filtros-canos" class="flex items-center gap-4 text-sm" aria-label="Filtros de canos">
-            <label class="sr-only" for="filtro-codigo">Filtrar por ID</label>
-            <select name="id" id="filtro-codigo" aria-label="Filtrar por ID" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+        <form id="filtros-canos" class="flex items-center gap-4 text-sm">
+            <label class="sr-only" for="filtro-id">Filtrar por ID</label>
+            <select name="id" id="filtro-id" aria-label="Filtrar por ID" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
                 <option value="">Todos os IDs</option>
             </select>
             <label class="sr-only" for="filtro-material">Filtrar por material</label>
@@ -25,12 +25,12 @@
                 <option value="">Todos os Diâmetros</option>
             </select>
             <div class="flex gap-4 items-center">
-                <button type="submit" class="text-white font-bold bg-sky-800 hover:bg-sky-900 transition duration-200 rounded-2xl px-8 py-1 drop-shadow-lg whitespace-nowrap">Filtrar</button>
-                <button type="reset" class="text-sky-800 whitespace-nowrap">Limpar Filtros</button>
+                <button type="submit" class="text-white font-bold bg-sky-800 hover:bg-sky-900 transition duration-200 rounded-2xl px-8 py-1 drop-shadow-lg w-full">Filtrar</button>
+                <a id="limpar-filtros-canos" href="#" class="flex text-sky-800 whitespace-nowrap">Limpar Filtros</a>
             </div>
         </form>
 
-        <div id="chips-filtros" class="hidden flex-wrap gap-2" aria-label="Filtros aplicados"></div>
+        <div id="chips-filtros-canos" class="hidden flex gap-4 text-sm" aria-label="Filtros ativos"></div>
 
         <section class="flex gap-4 items-start">
             <div id="container-tabela"
@@ -38,16 +38,21 @@
                 <table class="w-full text-left">
                     <thead class="border border-gray-200">
                         <tr class="border border-gray-300">
-                            <th class="px-3 py-2 font-semibold text-gray-600">ID</th>
+                            <th class="px-3 py-2 font-semibold text-gray-600">Código</th>
                             <th class="px-3 py-2 font-semibold text-gray-600">Material</th>
                             <th class="px-3 py-2 font-semibold text-gray-600">Diâmetro</th>
                             <th class="px-3 py-2 font-semibold text-gray-600">Status</th>
                             <th class="px-3 py-2 font-semibold text-gray-600">Atualizado em</th>
                         </tr>
                     </thead>
-                    <tbody id="lista-canos" data-api-url="{% url 'api:cano-list' %}"></tbody>
+                    <tbody id="lista-canos"
+                    data-api-url="{% url 'api:cano-list' %}"
+                    data-alertas-api-url="{% url 'api:alerta-list' %}"
+                    data-can-delete="{{ perms.canos.delete_cano|yesno:'true,false' }}">
+
+                    </tbody>
                 </table>
-                <p id="resumo-canos" class="px-3 py-2 text-sm text-gray-600" aria-live="polite"></p>
+                <p id="resumo-filtros-canos" class="px-3 py-2 text-sm text-gray-600" aria-live="polite"></p>
             </div>
 
             {% include "canos/partials/cano_detail.html" %}
@@ -61,7 +66,10 @@
         {% endif %}
     </section>
     {% include "canos/partials/modal_cadastro_canos.html" %}
+    {% include "alertas/partials/modal_cadastro_alertas.html" %}
+    {% include 'partials/confirm_action.html' with title="Excluir Cano" message="Tem certeza que deseja excluir esse Cano?" confirm_label="Excluir" %}
 {% endblock %}
 {% block extra_scripts %}
-    <script src="{% static 'js/cano.js' %}"></script>
+    <script type="module" src="{% static 'js/cano.js' %}"></script>
+    <script type="module" src="{% static 'js/alertas.js' %}"></script>
 {% endblock %}

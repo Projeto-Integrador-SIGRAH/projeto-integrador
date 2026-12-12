@@ -1,3 +1,5 @@
+import { mensagemDeErro, mostrarFeedback } from "./feedback.js";
+
 const tabelaAtivos = document.querySelector("#lista-admins-ativos");
 const tabelaPendentes = document.querySelector("#lista-admins-pendentes");
 const confirmActionModal = document.querySelector("#modal-confirm-action")
@@ -43,6 +45,7 @@ async function listarAdministradores() {
 
     } catch (error) {
         console.error(error);
+        mostrarFeedback("Não foi possível carregar os administradores.", "erro");
     }
 }
 
@@ -197,7 +200,6 @@ tabelaPendentes.addEventListener("click", (event) => {
     adminId = linha.dataset.adminId;
     action = botao.dataset.action;
     let colors = confirmActionModal.querySelectorAll(".bg-sky-600, .bg-red-600")
-    console.log(colors)
 
     if (action == "approve") {
         confirmActionModalTitle.textContent = "Aprovar Administrador"
@@ -235,21 +237,27 @@ confirmActionModalButton.addEventListener("click", async (event) => {
             }
         );
 
-        const data = await response.json();
+        const data = await response.json().catch(() => null);
 
         if (!response.ok) {
             throw new Error(
-                data.detail ?? "Não foi possível realizar a operação."
+                mensagemDeErro(data, "Não foi possível realizar a operação.")
             );
         }
 
         confirmActionModal.close()
+        mostrarFeedback(
+            action === "approve"
+                ? "Administrador aprovado com sucesso."
+                : "Cadastro de administrador rejeitado."
+        );
 
         await listarAdministradores();
 
     } catch (error) {
         console.error(error);
-        alert(error.message);
+        confirmActionModal.close()
+        mostrarFeedback(error.message, "erro");
 
         botao.disabled = false;
     }

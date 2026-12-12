@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser, BaseUserManager, PermissionsMixin
 from django.db import models
 
@@ -33,10 +34,19 @@ class UserManager(BaseUserManager):
 
         return self.create_user(email, password, **extra_fields)
 
+    def get_password_reset_eligible(self, email):
+        """Usuário ativo, aprovado e não rejeitado com o e-mail informado, ou None."""
+        return self.filter(
+            email__iexact=email,
+            is_active=True,
+            is_approved=True,
+            is_rejected=False,
+        ).first()
+
 
 # https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#substituting-a-custom-user-model
 class User(AbstractUser, PermissionsMixin):
-    """ "
+    """
     Custom user model.
     """
 
@@ -46,6 +56,9 @@ class User(AbstractUser, PermissionsMixin):
     is_approved = models.BooleanField(default=False)
     is_rejected = models.BooleanField(default=False)
     cpf = models.CharField(max_length=11, unique=True, null=True)
+    equipe = models.ForeignKey(
+        "canos.Equipe", on_delete=models.SET_NULL, null=True, blank=True
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []  # noqa: RUF012
@@ -76,3 +89,35 @@ class User(AbstractUser, PermissionsMixin):
 
     def get_groups(self):
         return ", ".join(group.name for group in self.groups.all())
+
+
+class PasswordResetRequest(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="password_reset_requests",
+    )
+
+    code_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    reset_token_hash = models.CharField(max_length=128, blank=True)
+    reset_token_expires_at = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    invalidated_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "solicitação de recuperação de senha"
+        verbose_name_plural = "solicitações de recuperação de senha"
+        ordering = ("-created_at",)
+        # https://docs.djangoproject.com/en/6.1/ref/models/indexes/
+        indexes = (
+            models.Index(
+                fields=("user", "created_at"), name="pwd_reset_user_created_idx"
+            ),
+        )
+
+    def __str__(self):
+        return f"Recuperação de senha - {self.user.email}"

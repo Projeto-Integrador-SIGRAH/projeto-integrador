@@ -1,4 +1,5 @@
-import {Map, TileLayer, FeatureGroup, Control, Polyline} from 'leaflet';
+import {Map, TileLayer, Polyline} from 'leaflet';
+import { mensagemDeErro, mostrarFeedback } from './feedback.js';
 
 document.addEventListener('DOMContentLoaded', function() {
     // https://leafletjs.com/reference-2.0.0.html#map
@@ -10,7 +11,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const closeButtonModal = document.querySelector('#close-button-modal');
     const form = document.querySelector("#form-cano");
 
-    const alertasLayerCheckbox = document.querySelector('#alertas-layer-checkbox');
     let zoomLevel = 15;
     const deltaCoords = 0.0001;
     let can_create_cano = false;
@@ -26,6 +26,11 @@ document.addEventListener('DOMContentLoaded', function() {
         attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
 
+    const CORES_STATUS_CANO = {
+        MANUTENCAO: '#FFD700',
+        INATIVO: '#9CA3AF',
+    };
+
     let clickedLatLngs = [];
     // https://leafletjs.com/reference-2.0.0.html#polyline
     let polyline_path = null;
@@ -37,7 +42,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const coords = JSON.parse(cano.coordenadas);
             const latlngs = coords.map(coord => ({lat: coord[0], lng: coord[1]}));
             polyline_coords.push(...latlngs);
-            const polyline = new Polyline(latlngs, {color: 'blue'});
+            const color = CORES_STATUS_CANO[cano.status] ?? 'blue';
+            const polyline = new Polyline(latlngs, {color: color});
             polyline.addTo(map);
         });
     };
@@ -48,10 +54,11 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!response.ok) {
                 throw new Error('Erro ao buscar os canos.');
             }
-            const canos = await response.json();
-            renderCanos(canos);
+            const data = await response.json();
+            renderCanos(Array.isArray(data) ? data : data.results);
         } catch (error) {
             console.error(error);
+            mostrarFeedback('Não foi possível carregar os canos no mapa.', 'erro');
         }
     };
 
@@ -177,22 +184,24 @@ document.addEventListener('DOMContentLoaded', function() {
                     "X-CSRFToken": formData.get("csrfmiddlewaretoken"),
                 },
                 body: JSON.stringify(payload),
-            }).catch(error => {
-                alert("Erro na requisição:", error);
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => null);
 
             if (!response.ok) {
-                alert("Erro ao cadastrar:", JSON.stringify(data, null, 2));
+                polyline_to_create = JSON.parse(coordinates).map(([lat, lng]) => ({lat, lng}));
+                mostrarFeedback(mensagemDeErro(data, 'Não foi possível cadastrar o cano.', form), 'erro');
                 return;
             }
 
             form.reset();
             canoModal.close();
+            mostrarFeedback('Cano cadastrado com sucesso.');
 
         } catch (error) {
             console.error("Erro na requisição:", error);
+            polyline_to_create = JSON.parse(coordinates).map(([lat, lng]) => ({lat, lng}));
+            mostrarFeedback('Erro de comunicação com o servidor. Tente novamente.', 'erro');
         }
     });
 });

@@ -1,4 +1,6 @@
-from rest_framework.exceptions import ValidationError
+from rest_framework import status
+from rest_framework.response import Response
+
 from api.views import GenericModelViewSet
 from canos.models import Cano
 
@@ -10,33 +12,25 @@ class CanoViewSet(GenericModelViewSet):
     queryset = Cano.objects.all()
     serializer_class = CanoSerializer
 
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        params = self.request.query_params
-
-        codigo = params.get("codigo")
-        material = params.get("material")
-        status = params.get("status")
-        diametro = params.get("diametro")
-
-        if codigo:
-            queryset = queryset.filter(codigo__iexact=codigo)
-        if material:
-            queryset = queryset.filter(material__iexact=material)
-        if status:
-            queryset = queryset.filter(status=status)
-        if diametro:
-            try:
-                diametro = int(diametro)
-            except ValueError as error:
-                raise ValidationError(
-                    {"diametro": "Informe um diâmetro válido."}
-                ) from error
-            queryset = queryset.filter(diametro=diametro)
-
-        return queryset
-
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
         # https://www.django-rest-framework.org/api-guide/generic-views/#get_serializer_classself
+
+    def destroy(self, request, *args, **kwargs):
+        cano = self.get_object()
+
+        if not cano.alertas.exists():
+            return super().destroy(request, *args, **kwargs)
+
+        # Cano com alertas não é apagado: é inativado e os alertas em aberto
+        # são cancelados (ver Cano.save).
+        cano.inativar()
+
+        return Response(
+            {
+                "detail": "Cano inativado com sucesso. "
+                "Os alertas em aberto foram cancelados."
+            },
+            status=status.HTTP_200_OK,
+        )

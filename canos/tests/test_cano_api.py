@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from canos.models import Cano
+from canos.models import Cano, Equipe, Material
 from user.models import User
 from user.permissions import GROUPS_TYPE
 
@@ -74,6 +74,8 @@ class CanoAPITests(TestCase):
             is_approved=True,
         )
         self.cidadao.groups.add(self.cidadao_group)
+        self.material = Material.objects.create(tipo="PVC")
+        self.equipe = Equipe.objects.create(nome="Equipe de manutenção")
 
     def authenticate(self, user):
         self.client.force_authenticate(user=user)
@@ -99,12 +101,12 @@ class CanoAPITests(TestCase):
             "codigo": "CANO-001",
             "coordenadas": "[[-5.7900, -38.2000], [-5.7910, -38.2010]]",
             "diametro": 100,
-            "tipo": get_first_choice("tipo", "DISTRIBUICAO"),
-            "material": get_first_choice("material", "PVC"),
-            "status": get_first_choice("status", "ATIVO"),
-            "responsavel": "Equipe de manutenção",
+            "tipo": Cano.Tipo.AGUA,
+            "material": self.material.pk,
+            "status": Cano.Status.DISPONIVEL,
+            "equipe_responsavel": self.equipe.pk,
             "data_instalacao": timezone.now().date().isoformat(),
-            "observacao": "Cano de teste.",
+            "observacoes": "Cano de teste.",
         }
 
         data.update(overrides)
@@ -189,6 +191,40 @@ class CanoAPITests(TestCase):
 
         self.assertFalse(Cano.objects.filter(codigo="CANO-002").exists())
 
+    def test_create_cano_without_equipe_responsavel(self):
+        """Equipe responsável é obrigatória no cadastro."""
+        self.authenticate(self.admin)
+        data = self.get_cano_data(codigo="CANO-003")
+        del data["equipe_responsavel"]
+
+        response = self.client.post(self.list_url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("equipe_responsavel", response.data)
+        self.assertFalse(Cano.objects.filter(codigo="CANO-003").exists())
+
+    def test_create_cano_with_null_equipe_responsavel(self):
+        """Não deve aceitar equipe responsável nula."""
+        response = self.create_cano(codigo="CANO-004", equipe_responsavel=None)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("equipe_responsavel", response.data)
+        self.assertFalse(Cano.objects.filter(codigo="CANO-004").exists())
+
+    def test_cannot_remove_equipe_responsavel_on_update(self):
+        """Não deve permitir apagar a equipe responsável de um cano existente."""
+        cano_id = self.create_cano().data["id"]
+
+        response = self.client.patch(
+            self.get_detail_url(cano_id),
+            {"equipe_responsavel": None},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("equipe_responsavel", response.data)
+        self.assertEqual(Cano.objects.get(pk=cano_id).equipe_responsavel, self.equipe)
+
     def test_admin_can_list_canos(self):
         """Administrador deve conseguir listar os canos."""
         self.create_cano()
@@ -212,7 +248,7 @@ class CanoAPITests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         cano = next(item for item in response.data if item["codigo"] == "A-1042")
         self.assertEqual(cano["diametro"], 150)
-        self.assertEqual(cano["status_display"], "Em operação")
+        self.assertEqual(cano["status_display"], "Disponível")
 
     def test_cidadao_can_list_canos(self):
         """Cidadão deve conseguir listar os canos."""
@@ -272,7 +308,7 @@ class CanoAPITests(TestCase):
         response = self.client.patch(
             self.get_detail_url(cano_id),
             {
-                "observacao": "Observação atualizada.",
+                "observacoes": "Observação atualizada.",
             },
             format="json",
         )
@@ -285,7 +321,7 @@ class CanoAPITests(TestCase):
         cano = Cano.objects.get(pk=cano_id)
 
         self.assertEqual(
-            cano.observacao,
+            cano.observacoes,
             "Observação atualizada.",
         )
 
@@ -300,7 +336,7 @@ class CanoAPITests(TestCase):
         response = self.client.patch(
             self.get_detail_url(cano_id),
             {
-                "observacao": "Tentativa de alteração.",
+                "observacoes": "Tentativa de alteração.",
             },
             format="json",
         )
@@ -313,7 +349,7 @@ class CanoAPITests(TestCase):
         cano = Cano.objects.get(pk=cano_id)
 
         self.assertEqual(
-            cano.observacao,
+            cano.observacoes,
             "Cano de teste.",
         )
 

@@ -1,0 +1,55 @@
+{% load icons %}
+<div class="flex flex-col gap-2 w-1/2 m-4 hidden" id="validate-header">
+
+    <a href="{% url 'user:login' %}"
+       class="flex items-center gap-2 text-sky-800 hover:text-sky-700 duration-300 w-fit">
+        {% icon "arrow-left" class="w-4 h-4" %}
+        Voltar
+    </a>
+
+    <h1 class="text-3xl font-bold mt-2">
+        Validação de código
+    </h1>
+
+    <p class="text-gray-500">
+        Enviamos um código de 6 dígitos para sua conta.
+    </p>
+
+</div>
+
+<form
+    class="flex flex-col gap-4 w-1/2 hidden"
+    data-api-url="{% url 'api:password_reset_verify' %}"
+    method="post"
+    id="validate-code-form"
+>
+    <div id="verify-reset-errors"
+         class="hidden rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700"
+         role="alert">
+    </div>
+
+    <div class="flex justify-between gap-2">
+
+        {% for i in "123456" %}
+            <input
+                type="text"
+                name="code_digit"
+                inputmode="numeric"
+                pattern="[0-9]"
+                maxlength="1"
+                required
+                aria-label="Dígito {{ forloop.counter }}"
+                class="w-full min-w-0 aspect-square text-center text-xl font-semibold border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-800"
+            >
+        {% endfor %}
+
+    </div>
+
+    <button
+        type="submit"
+        class="bg-sky-800 text-white px-4 py-2 rounded-lg hover:bg-sky-700 duration-300 shadow-2xl drop-shadow-lg drop-shadow-sky-900/50 cursor-pointer"
+    >
+        Verificar código
+    </button>
+
+</form>
