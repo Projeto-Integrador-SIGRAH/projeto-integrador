@@ -37,6 +37,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const ESPESSURA_CANO_HOVER = 8;
     const QUANTIDADE_ALERTAS_RED = 5
 
+    const RAIO_AGRUPAMENTO_METROS = 200;
+    const ZOOM_REFERENCIA_AGRUPAMENTO = zoomLevel;
+
     const ESTILO_JUNCAO = {
         radius: 6,
         color: '#1F2937',
@@ -90,6 +93,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     const canosLayer = new LayerGroup().addTo(map);
+    const alertasLayer = new LayerGroup().addTo(map);
     let canosRenderizados = [];
 
     let clickedLatLngs = [];
@@ -130,21 +134,108 @@ document.addEventListener('DOMContentLoaded', function() {
         return latlong;
     };
 
-    const desenharMarcadorDoCano = ({latlngs, status, alertasAbertos}) => {
-        let icone = null;
-        if (status === 'MANUTENCAO') {
-            icone = ICONE_MANUTENCAO;
-        } else if (status !== 'INATIVO' && alertasAbertos > 0 && alertasLayerCheckbox.checked) {
-            icone = iconeAlertas(alertasAbertos);
-        }
-        if (!icone) {
+    const desenharMarcadorDoCano = ({latlngs, status}) => {
+        if (status !== 'MANUTENCAO') {
             return;
         }
         new Marker(meioDoCano(latlngs), {
-            icon: icone,
+            icon: ICONE_MANUTENCAO,
             interactive: false,
             keyboard: false,
         }).addTo(canosLayer);
+    };
+
+    const raioDeAgrupamento = (zoom) =>
+        RAIO_AGRUPAMENTO_METROS / Math.pow(2, zoom - ZOOM_REFERENCIA_AGRUPAMENTO);
+
+    const produtoVetorial = (o, a, b) =>
+        (a.lng - o.lng) * (b.lat - o.lat) - (a.lat - o.lat) * (b.lng - o.lng);
+
+    // Fecho convexo (monotone chain): os vértices do polígono formado pelos alertas, em ordem.
+    const fechoConvexo = (pontos) => {
+        const ordenados = [...pontos].sort((a, b) => a.lng - b.lng || a.lat - b.lat);
+        const metade = (lista) => {
+            const casco = [];
+            lista.forEach((p) => {
+                while (casco.length >= 2 && produtoVetorial(casco[casco.length - 2], casco[casco.length - 1], p) <= 0) {
+                    casco.pop();
+                }
+                casco.push(p);
+            });
+            casco.pop();
+            return casco;
+        };
+        return [...metade(ordenados), ...metade([...ordenados].reverse())];
+    };
+
+    // Centro de massa do polígono (fórmula do shoelace). Com 1 ou 2 pontos,
+    // ou pontos alinhados (área zero), cai na média dos pontos.
+    const centroDeMassa = (pontos) => {
+        const media = {
+            lat: pontos.reduce((soma, p) => soma + p.lat, 0) / pontos.length,
+            lng: pontos.reduce((soma, p) => soma + p.lng, 0) / pontos.length,
+        };
+        if (pontos.length < 3) {
+            return media;
+        }
+        const poligono = fechoConvexo(pontos);
+        let area = 0;
+        let cx = 0;
+        let cy = 0;
+        poligono.forEach((p, i) => {
+            const q = poligono[(i + 1) % poligono.length];
+            const cruz = p.lng * q.lat - q.lng * p.lat;
+            area += cruz;
+            cx += (p.lng + q.lng) * cruz;
+            cy += (p.lat + q.lat) * cruz;
+        });
+        if (Math.abs(area) < 1e-12) {
+            return media;
+        }
+        area /= 2;
+        return {lat: cy / (6 * area), lng: cx / (6 * area)};
+    };
+
+    const agruparAlertas = (alertas, raio) => {
+        const restantes = [...alertas].sort((a, b) => b.quantidade - a.quantidade);
+        const grupos = [];
+        while (restantes.length > 0) {
+            const semente = restantes.shift();
+            const grupo = [semente];
+            for (let i = restantes.length - 1; i >= 0; i--) {
+                // https://leafletjs.com/reference.html#map-distance
+                if (map.distance(semente.latlng, restantes[i].latlng) <= raio) {
+                    grupo.push(...restantes.splice(i, 1));
+                }
+            }
+            grupos.push(grupo);
+        }
+        return grupos;
+    };
+
+    const redesenharAlertas = () => {
+        alertasLayer.clearLayers();
+        if (!alertasLayerCheckbox.checked) {
+            return;
+        }
+        const alertas = canosRenderizados
+            .filter(({status, alertasAbertos}) => status !== 'INATIVO' && status !== 'MANUTENCAO' && alertasAbertos > 0)
+            .map(({latlngs, alertasAbertos}) => ({latlng: meioDoCano(latlngs), quantidade: alertasAbertos}));
+
+        agruparAlertas(alertas, raioDeAgrupamento(map.getZoom())).forEach((grupo) => {
+            const total = grupo.reduce((soma, {quantidade}) => soma + quantidade, 0);
+            const pontos = grupo.map(({latlng}) => latlng);
+            const agrupado = grupo.length > 1;
+            const marcador = new Marker(centroDeMassa(pontos), {
+                icon: iconeAlertas(total),
+                interactive: agrupado,
+                keyboard: false,
+            });
+            if (agrupado) {
+                marcador.on('click', () => map.fitBounds(pontos, {padding: [60, 60]}));
+            }
+            marcador.addTo(alertasLayer);
+        });
     };
 
     const desenharCano = ({latlngs, cor, cano}) => {
@@ -171,6 +262,7 @@ document.addEventListener('DOMContentLoaded', function() {
         canosRenderizados.forEach(desenharCano);
         desenharPontas(canosRenderizados);
         canosRenderizados.forEach(desenharMarcadorDoCano);
+        redesenharAlertas();
     };
 
     const adicionarCanos = (canos) => {
@@ -209,6 +301,8 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     getAllCanos();
+
+    map.on('zoomend', redesenharAlertas);
 
     const recarregarCanos = () => {
         polyline_coords = [];
@@ -330,8 +424,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (this.checked) {
             getAllCanos();
         } else {
-            canosLayer.clearLayers();
-            redesenharCanos();
+            redesenharAlertas();
         }
     });
 
