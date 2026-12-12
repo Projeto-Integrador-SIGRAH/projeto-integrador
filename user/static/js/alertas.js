@@ -14,8 +14,11 @@ const submitButtonAlerta = modalAlerta?.querySelector("#submit-button-alerta");
 const btnAtenderResolverAlerta = document.querySelector("#btn-atender-resolver-alerta");
 const formAtenderResolverAlerta = document.querySelector("#form-atender-resolver-alerta");
 const labelAtenderResolverAlerta = btnAtenderResolverAlerta?.querySelector("#label-atender-resolver-alerta");
-
-const usuarioId = Number(tabelaAlertas?.dataset.userId);
+const btnExcluirAlerta = painelAlertas?.querySelector("#btn-excluir-alerta");
+const confirmActionModal = document.querySelector("#modal-confirm-action");
+const confirmActionModalButton = document.querySelector("#modal-confirm-action-button");
+const confirmActionModalTitle = document.querySelector("#modal-confirm-action-titulo");
+const confirmActionModalMessage = document.querySelector("#modal-confirm-action-mensagem");
 
 const coresStaus = {
     "Enviado": ["bg-yellow-50", "border-yellow-600", "text-yellow-700"],
@@ -189,12 +192,12 @@ tabelaAlertas?.addEventListener("click", (event) => {
     if (!alertaSelecionado) return;
 
 
-    const ehAutor = Number(alertaSelecionado.user) === usuarioId;
-
-    const podeEditar = podeEditarAlertas && ehAutor;
+    const podeExcluir = alertaPodeSerExcluido(alertaSelecionado);
+    const podeEditar = podeEditarAlertas && podeExcluir;
 
     btnEditarAlerta?.classList.toggle("hidden", !podeEditar);
     btnEditarAlerta?.classList.toggle("flex", podeEditar);
+    btnExcluirAlerta?.classList.toggle("hidden", !podeExcluir);
 
     atualizarBotaoAtenderResolver(alertaSelecionado);
 
@@ -258,8 +261,69 @@ btnFCloseAlertaDetalhe?.addEventListener("click", (event) => {
     );
 
     alertaSelecionado = null;
+    btnExcluirAlerta?.classList.add("hidden");
 
 });
+
+btnExcluirAlerta?.addEventListener("click", async () => {
+    if (!alertaPodeSerExcluido(alertaSelecionado)) return;
+
+    confirmActionModalTitle.textContent = "Excluir Alerta";
+    confirmActionModalMessage.textContent = "Tem certeza que deseja excluir esse Alerta?";
+    confirmActionModalButton.textContent = "Excluir";
+    confirmActionModal?.showModal();
+});
+
+confirmActionModalButton?.addEventListener("click", async () => {
+    if (!alertaPodeSerExcluido(alertaSelecionado)) return;
+
+    confirmActionModalButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `${tabelaAlertas.dataset.apiUrl}${alertaSelecionado.id}/`,
+            {
+                method: "DELETE",
+                headers: {
+                    Accept: "application/json",
+                    "X-CSRFToken": formAlerta.querySelector('[name="csrfmiddlewaretoken"]').value,
+                },
+            }
+        );
+
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.detail ?? "Não foi possível excluir o alerta.");
+        }
+
+        confirmActionModal.close();
+        alertaSelecionado = null;
+        btnExcluirAlerta.classList.add("hidden");
+        painelAlertas.classList.remove("flex");
+        painelAlertas.classList.add("hidden");
+        containerAlertas.classList.remove("w-7/10");
+        containerAlertas.classList.add("w-full");
+        await listarAlertas();
+    } catch (error) {
+        window.alert(error.message);
+    } finally {
+        confirmActionModalButton.disabled = false;
+    }
+});
+
+function alertaPertenceAoUsuario(alerta) {
+    const idAutor =
+        alerta?.user?.id ?? alerta?.user?.pk ?? alerta?.user_id ?? alerta?.user;
+    const idUsuarioAtual = tabelaAlertas?.dataset.userId;
+
+    return idAutor != null && idUsuarioAtual != null &&
+        String(idAutor).trim() === String(idUsuarioAtual).trim();
+}
+
+function alertaPodeSerExcluido(alerta) {
+    return alertaPertenceAoUsuario(alerta) &&
+        String(alerta?.status ?? "").trim().toUpperCase() === "ENVIADO";
+}
 
 formAlerta?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -359,7 +423,7 @@ function atualizarBotaoAtenderResolver(alerta) {
     if (!btnAtenderResolverAlerta) return;
 
     const status = alerta?.status;
-    const estaResolvido = !alerta || status === "RESOLVIDO";
+    const estaResolvido = !alerta || status === "RESOLVIDO" || status === "CANCELADO";
 
     btnAtenderResolverAlerta.classList.toggle("hidden", estaResolvido);
     btnAtenderResolverAlerta.classList.toggle("flex", !estaResolvido);

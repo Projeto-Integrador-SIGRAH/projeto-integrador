@@ -13,6 +13,8 @@ class Alerta(models.Model):
         RESOLVIDO = "RESOLVIDO", "Resolvido"
         CANCELADO = "CANCELADO", "Cancelado"
 
+    STATUS_ABERTOS = (Status.ENVIADO, Status.EM_RESOLUCAO)
+
     class Gravidade(models.TextChoices):
         BAIXA = "BAIXA", "Baixa"
         MEDIA = "MEDIA", "Média"

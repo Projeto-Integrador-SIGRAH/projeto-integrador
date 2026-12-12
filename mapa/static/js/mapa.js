@@ -25,6 +25,11 @@ document.addEventListener('DOMContentLoaded', function() {
         attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
 
+    const CORES_STATUS_CANO = {
+        MANUTENCAO: '#FFD700',
+        INATIVO: '#9CA3AF',
+    };
+
     let clickedLatLngs = [];
     // https://leafletjs.com/reference-2.0.0.html#polyline
     let polyline_path = null;
@@ -36,7 +41,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const coords = JSON.parse(cano.coordenadas);
             const latlngs = coords.map(coord => ({lat: coord[0], lng: coord[1]}));
             polyline_coords.push(...latlngs);
-            let color = cano.status === "MANUTENCAO" ? '#FFD700' : (cano.status === "INATIVO" ? 'red' : 'blue');
+            const color = CORES_STATUS_CANO[cano.status] ?? 'blue';
             const polyline = new Polyline(latlngs, {color: color});
             polyline.addTo(map);
         });

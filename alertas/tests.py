@@ -288,3 +288,138 @@ class AlertaAPITests(TestCase):
         admin = User.objects.get(pk=self.admin.pk)
         self.assertTrue(admin.has_perm("alertas.can_resolve_alerts"))
         self.assertFalse(admin.has_perm("alertas.add_alerta"))
+
+    # --- Exclusão de alertas (PR #68) ---
+
+    def test_owner_can_delete_alerta_enviado(self):
+        alerta = self.create_alerta_db()
+        self.authenticate(self.cidadao)
+
+        response = self.client.delete(self.detail_url(alerta.id))
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Alerta.objects.filter(pk=alerta.pk).exists())
+
+    def test_owner_cannot_delete_alerta_after_status_change(self):
+        for status_alerta in (
+            Alerta.Status.EM_RESOLUCAO,
+            Alerta.Status.RESOLVIDO,
+            Alerta.Status.CANCELADO,
+        ):
+            with self.subTest(status=status_alerta):
+                alerta = self.create_alerta_db(status=status_alerta)
+                self.authenticate(self.cidadao)
+
+                response = self.client.delete(self.detail_url(alerta.id))
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertTrue(Alerta.objects.filter(pk=alerta.pk).exists())
+
+    def test_other_cidadao_cannot_delete_alerta(self):
+        alerta = self.create_alerta_db()
+        self.authenticate(self.outro_cidadao)
+
+        response = self.client.delete(self.detail_url(alerta.id))
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Alerta.objects.filter(pk=alerta.pk).exists())
+
+    def test_admin_cannot_delete_alerta(self):
+        alerta = self.create_alerta_db()
+        self.authenticate(self.admin)
+
+        response = self.client.delete(self.detail_url(alerta.id))
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Alerta.objects.filter(pk=alerta.pk).exists())
+
+    def test_only_cidadao_group_has_delete_alerta_permission(self):
+        self.assertTrue(self.cidadao.has_perm("alertas.delete_alerta"))
+        self.assertFalse(self.admin.has_perm("alertas.delete_alerta"))
+
+    # --- Edição de alertas: só enquanto ENVIADO (PR #68) ---
+
+    def test_owner_cannot_update_alerta_after_status_change(self):
+        for status_alerta in (
+            Alerta.Status.EM_RESOLUCAO,
+            Alerta.Status.RESOLVIDO,
+            Alerta.Status.CANCELADO,
+        ):
+            with self.subTest(status=status_alerta):
+                alerta = self.create_alerta_db(status=status_alerta)
+                self.authenticate(self.cidadao)
+
+                response = self.client.patch(
+                    self.detail_url(alerta.id),
+                    {"titulo": "Título alterado"},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                alerta.refresh_from_db()
+                self.assertEqual(alerta.titulo, "Alerta")
+
+    def test_owner_cannot_change_alerta_status(self):
+        alerta = self.create_alerta_db(status=Alerta.Status.EM_RESOLUCAO)
+        self.authenticate(self.cidadao)
+
+        # Voltar para ENVIADO permitiria excluir o alerta depois.
+        response = self.client.patch(
+            self.detail_url(alerta.id), {"status": "ENVIADO"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        alerta.refresh_from_db()
+        self.assertEqual(alerta.status, Alerta.Status.EM_RESOLUCAO)
+
+    def test_status_is_ignored_when_editing_alerta_enviado(self):
+        alerta = self.create_alerta_db()
+        self.authenticate(self.cidadao)
+
+        response = self.client.patch(
+            self.detail_url(alerta.id),
+            {"status": "RESOLVIDO", "titulo": "Novo título"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        alerta.refresh_from_db()
+        self.assertEqual(alerta.status, Alerta.Status.ENVIADO)
+        self.assertEqual(alerta.titulo, "Novo título")
+
+    def test_status_is_ignored_when_creating_alerta(self):
+        response = self.create_alerta(status=Alerta.Status.RESOLVIDO)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["status"], Alerta.Status.ENVIADO)
+
+    def test_cannot_move_alerta_to_other_cano(self):
+        alerta = self.create_alerta_db()
+        cano = Cano.objects.create(
+            codigo="CANO-002",
+            coordenadas="[[-5.7920, -38.2020], [-5.7930, -38.2030]]",
+            diametro=100,
+            material=self.material,
+            status=Cano.Status.DISPONIVEL,
+            data_instalacao=timezone.now().date(),
+            user=self.admin,
+        )
+        self.authenticate(self.cidadao)
+
+        response = self.client.patch(
+            self.detail_url(alerta.id), {"cano": cano.pk}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        alerta.refresh_from_db()
+        self.assertEqual(alerta.cano, self.cano)
+
+    def test_cannot_atender_alerta_cancelado(self):
+        alerta = self.create_alerta_db(status=Alerta.Status.CANCELADO)
+        self.authenticate(self.admin)
+
+        response = self.client.post(self.action_url(alerta.id, "atender"))
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        alerta.refresh_from_db()
+        self.assertEqual(alerta.status, Alerta.Status.CANCELADO)

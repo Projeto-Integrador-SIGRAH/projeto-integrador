@@ -41,6 +41,7 @@ class AlertaSerializer(serializers.ModelSerializer):
         read_only_fields = [  # noqa: RUF012
             "id",
             "reportado_em",
+            "status",
             "user",
             "cano_detalhes",
         ]
@@ -53,7 +54,7 @@ class AlertaSerializer(serializers.ModelSerializer):
         user = self.context["request"].user
 
         if is_editing:
-            return data
+            return self.validate_edicao(data)
 
         can_not_create_alerta = Cano.objects.filter(
             Q(status=Cano.Status.INATIVO) | Q(status=Cano.Status.MANUTENCAO),
@@ -72,6 +73,20 @@ class AlertaSerializer(serializers.ModelSerializer):
         if can_not_create_alerta or alerta_existente:
             raise serializers.ValidationError(
                 "Não é possível criar um alerta para este cano. Verifique se o cano está em operação ou manutenção e se você já não atingiu o limite de alertas para hoje."
+            )
+
+        return data
+
+    def validate_edicao(self, data):
+        if self.instance.status != Alerta.Status.ENVIADO:
+            raise serializers.ValidationError(
+                "Só é possível editar alertas com status Enviado."
+            )
+
+        novo_cano = data.get("cano")
+        if novo_cano and novo_cano.pk != self.instance.cano_id:
+            raise serializers.ValidationError(
+                "Não é possível mover o alerta para um cano diferente do original."
             )
 
         return data
