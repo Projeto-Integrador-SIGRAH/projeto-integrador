@@ -67,6 +67,6 @@
     {% include 'partials/confirm_action.html' with title="Excluir Cano" message="Tem certeza que deseja excluir esse Cano?" confirm_label="Excluir" %}
 {% endblock %}
 {% block extra_scripts %}
-    <script src="{% static 'js/cano.js' %}"></script>
-    <script src="{% static 'js/alertas.js' %}"></script>
+    <script type="module" src="{% static 'js/cano.js' %}"></script>
+    <script type="module" src="{% static 'js/alertas.js' %}"></script>
 {% endblock %}

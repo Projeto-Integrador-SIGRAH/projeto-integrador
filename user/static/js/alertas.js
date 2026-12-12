@@ -1,3 +1,13 @@
+import { mensagemDeErro, mostrarFeedback } from "./feedback.js";
+import {
+    aplicarCorBadge,
+    CORES_GRAVIDADE,
+    CORES_STATUS_ALERTA,
+    criarCelula,
+    formatarData,
+    preencherFormulario,
+} from "./utils.js";
+
 const tabelaAlertas = document.querySelector("#lista-alertas");
 const containerAlertas = document.querySelector("#container-tabela");
 const painelAlertas = document.querySelector("#painel-detalhe");
@@ -5,6 +15,7 @@ const painelAlertas = document.querySelector("#painel-detalhe");
 const modalAlerta = document.querySelector("#modal-alerta");
 const modalAlertaTitle = modalAlerta?.querySelector("#titulo-modal-alerta");
 const formAlerta = document.querySelector("#form-alerta");
+const baseAlertaActionUrl = formAlerta?.getAttribute("action") || "";
 const btnCloseAlerta = modalAlerta?.querySelector("#close-button-modal");
 const btnFCloseAlertaDetalhe = painelAlertas?.querySelector("#close-button-detalhe-alerta");
 const btnAlertar = document.querySelector("#btnAlertar");
@@ -38,7 +49,9 @@ btnAlertar?.addEventListener("click", (event) => {
     modoEdit = false;
 
     formAlerta.reset();
+    formAlerta.action = baseAlertaActionUrl;
     modalAlertaTitle.textContent = "Criar Alerta";
+    submitButtonAlerta.textContent = "Alertar";
     modalAlerta.showModal();
 });
 
@@ -55,8 +68,7 @@ btnEditarAlerta?.addEventListener("click", (event) => {
     formAlerta.reset();
     preencherFormulario(alertaSelecionado, formAlerta);
 
-    formAlerta.action = tabelaAlertas.dataset.apiUrl;
-    formAlerta.action += `${alertaSelecionado.id}/`;
+    formAlerta.action = `${baseAlertaActionUrl}${alertaSelecionado.id}/`;
 
     modalAlerta.showModal();
 });
@@ -67,11 +79,6 @@ btnCloseAlerta?.addEventListener("click", (event) => {
 
     modalAlerta.close();
 });
-
-
-function formatarData(data) {
-    return new Date(data).toLocaleDateString("pt-BR");
-}
 
 async function listarAlertas() {
     if (!tabelaAlertas) return;
@@ -88,6 +95,7 @@ async function listarAlertas() {
         renderizarAlertas(alertas);
     } catch (error) {
         console.error(error);
+        mostrarFeedback("Não foi possível carregar os alertas.", "erro");
     }
 }
 
@@ -105,35 +113,31 @@ function renderizarAlertas(alertas) {
         linha.classList.add(
             "border",
             "border-gray-200",
-            "cursor-pointer"
+            "cursor-pointer",
+            "not-[.linha-selecionada]:hover:bg-yellow-200"
         );
 
         linha.dataset.alertaId = alerta.id;
 
-        const campos = [
-            alerta.cano_detalhes?.codigo ?? "-",
-            alerta.status,
-            alerta.gravidade?.split("_")[1],
-            alerta.tipo,
-            alerta.reportado_em
-                ? formatarData(alerta.reportado_em)
-                : "-"
+        const colunas = [
+            { valor: alerta.cano_detalhes?.codigo },
+            {
+                valor: alerta.status_display,
+                badge: { cores: CORES_STATUS_ALERTA, codigo: alerta.status },
+            },
+            {
+                valor: alerta.gravidade_display,
+                badge: { cores: CORES_GRAVIDADE, codigo: alerta.gravidade },
+            },
+            { valor: alerta.tipo_display },
+            { valor: alerta.reportado_em ? formatarData(alerta.reportado_em) : "-" },
         ];
 
-        campos.forEach((valor) => {
-            const coluna = document.createElement("td");
-
-            coluna.classList.add("px-3", "py-3", "text-sm");
-            coluna.textContent = valor ?? "-";
-
-            linha.appendChild(coluna);
-        });
+        colunas.forEach((coluna) => linha.appendChild(criarCelula(coluna)));
 
         tabelaAlertas.appendChild(linha);
     });
 }
-
-
 
 tabelaAlertas?.addEventListener("click", (event) => {
     const linha = event.target.closest("tr");
@@ -178,9 +182,17 @@ tabelaAlertas?.addEventListener("click", (event) => {
         }
 
         if (campo === "gravidade" && valor) {
-            valor = valor.split("_")[1];
+            aplicarCorBadge(elemento, CORES_GRAVIDADE, valor);
+            valor = alertaSelecionado.gravidade_display;
         }
 
+        if (campo === "status" && valor) {
+            aplicarCorBadge(elemento, CORES_STATUS_ALERTA, valor);
+            valor = alertaSelecionado.status_display;
+        }
+        if (campo === "tipo" && valor) {
+            valor = alertaSelecionado.tipo_display;
+        }
         elemento.textContent = valor ?? "-";
     });
 
@@ -188,11 +200,12 @@ tabelaAlertas?.addEventListener("click", (event) => {
     const cardStatus = painelAlertas.querySelector("#card-status-detalhe");
 
     if (cardCodigo) {
-        cardCodigo.textContent = alertaSelecionado.cano_detalhes.codigo ?? "-";
+        cardCodigo.textContent = alertaSelecionado.cano_detalhes?.codigo ?? "-";
     }
 
     if (cardStatus) {
-        cardStatus.textContent = alertaSelecionado.status ?? "-";
+        cardStatus.textContent = alertaSelecionado.status_display ?? "-";
+        aplicarCorBadge(cardStatus, CORES_STATUS_ALERTA, alertaSelecionado.status);
     }
 
 
@@ -250,10 +263,11 @@ confirmActionModalButton?.addEventListener("click", async () => {
         );
 
         if (!response.ok) {
-            const data = await response.json().catch(() => ({}));
-            throw new Error(data.detail ?? "Não foi possível excluir o alerta.");
+            const data = await response.json().catch(() => null);
+            throw new Error(mensagemDeErro(data, "Não foi possível excluir o alerta."));
         }
 
+        mostrarFeedback("Alerta excluído com sucesso.");
         confirmActionModal.close();
         alertaSelecionado = null;
         btnExcluirAlerta.classList.add("hidden");
@@ -263,7 +277,7 @@ confirmActionModalButton?.addEventListener("click", async () => {
         containerAlertas.classList.add("w-full");
         await listarAlertas();
     } catch (error) {
-        window.alert(error.message);
+        mostrarFeedback(error.message, "erro");
     } finally {
         confirmActionModalButton.disabled = false;
     }
@@ -310,14 +324,15 @@ formAlerta?.addEventListener("submit", async (event) => {
             body: JSON.stringify(payload),
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => null);
 
         if (!response.ok) {
-            console.error("Erro ao salvar alerta:", data);
+            mostrarFeedback(mensagemDeErro(data, "Não foi possível salvar o alerta.", formAlerta), "erro");
             return;
         }
-        const alertaIdAtualizado = alertaSelecionado?.id;
+        const alertaIdAtualizado = modoEdit ? alertaSelecionado?.id : null;
 
+        mostrarFeedback(modoEdit ? "Alerta atualizado com sucesso." : "Alerta criado com sucesso.");
         modalAlerta.close();
         formAlerta.reset();
 
@@ -326,20 +341,13 @@ formAlerta?.addEventListener("submit", async (event) => {
         await listarAlertas();
 
         if (alertaIdAtualizado) {
-        const alertaAtualizado = alertas.find(
-            (alerta) => Number(alerta.id) === Number(alertaIdAtualizado)
-        );
-
-        if (alertaAtualizado) {
-            const linha = tabelaAlertas.querySelector(
-                `[data-alerta-id="${alertaIdAtualizado}"]`
-            );
-
-            linha?.click();
+            tabelaAlertas
+                ?.querySelector(`[data-alerta-id="${alertaIdAtualizado}"]`)
+                ?.click();
         }
-    }
     } catch (error) {
         console.error("Erro na requisição:", error);
+        mostrarFeedback("Erro de comunicação com o servidor. Tente novamente.", "erro");
     }
 });
 
@@ -362,18 +370,17 @@ formAtenderResolverAlerta?.addEventListener("submit", async (event) => {
                 },
             }
         );
-        const data = await response.json();
+        const data = await response.json().catch(() => null);
 
         if (!response.ok) {
-            console.error("Erro ao atender alerta:", data);
+            mostrarFeedback(mensagemDeErro(data, "Não foi possível atualizar o alerta."), "erro");
             return;
         }
 
         window.location.reload();
-
-
     } catch (error) {
         console.error("Erro na requisição:", error);
+        mostrarFeedback("Erro de comunicação com o servidor. Tente novamente.", "erro");
     }
 });
 
@@ -390,14 +397,4 @@ function atualizarBotaoAtenderResolver(alerta) {
         labelAtenderResolverAlerta.textContent =
             status === "EM_RESOLUCAO" ? "Finalizar" : "Atender";
     }
-}
-
-function preencherFormulario(dados, formulario) {
-    Object.entries(dados).forEach(([campo, valor]) => {
-        const elemento = formulario.elements.namedItem(campo);
-
-        if (elemento) {
-            elemento.value = valor ?? "";
-        }
-    });
 }

@@ -1,5 +1,6 @@
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
+from django.db.models import Case, IntegerField, Value, When
 
 from canos.models import Cano
 from user.models import User
@@ -15,9 +16,9 @@ class Alerta(models.Model):
     STATUS_ABERTOS = (Status.ENVIADO, Status.EM_RESOLUCAO)
 
     class Gravidade(models.TextChoices):
-        BAIXA = "3_Baixa", "Baixa"
-        MEDIA = "2_Media", "Média"
-        ALTA = "1_Alta", "Alta"
+        BAIXA = "BAIXA", "Baixa"
+        MEDIA = "MEDIA", "Média"
+        ALTA = "ALTA", "Alta"
 
     class Tipo(models.TextChoices):
         ENTUPIMENTO = "ENTUPIMENTO", "Entupimento"
@@ -54,7 +55,22 @@ class Alerta(models.Model):
         return f"Alerta {self.id} - {self.status}"
 
     class Meta:
-        ordering = ["gravidade", "-reportado_em", "tipo"]  #  noqa: RUF012
+        ordering = [  # noqa: RUF012
+            Case(
+                When(status__in=["ENVIADO", "EM_RESOLUCAO"], then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            ),
+            Case(
+                When(gravidade="ALTA", then=Value(1)),
+                When(gravidade="MEDIA", then=Value(2)),
+                When(gravidade="BAIXA", then=Value(3)),
+                default=Value(4),
+                output_field=IntegerField(),
+            ),
+            "-reportado_em",
+            "tipo",
+        ]
         permissions = [  # noqa: RUF012
             ("can_resolve_alerts", "Pode resolver alertas"),
         ]

@@ -4,15 +4,23 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('alertas', '0005_alter_alerta_options'),
+        ("alertas", "0005_alter_alerta_options"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='alerta',
-            name='status',
-            field=models.CharField(choices=[('ENVIADO', 'Enviado'), ('EM_RESOLUCAO', 'Em resolução'), ('RESOLVIDO', 'Resolvido'), ('CANCELADO', 'Cancelado')], default='ENVIADO', max_length=15),
+            model_name="alerta",
+            name="status",
+            field=models.CharField(
+                choices=[
+                    ("ENVIADO", "Enviado"),
+                    ("EM_RESOLUCAO", "Em resolução"),
+                    ("RESOLVIDO", "Resolvido"),
+                    ("CANCELADO", "Cancelado"),
+                ],
+                default="ENVIADO",
+                max_length=15,
+            ),
         ),
     ]

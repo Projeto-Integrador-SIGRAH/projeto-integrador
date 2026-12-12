@@ -1,24 +1,37 @@
+import { mensagemDeErro, mostrarFeedback } from "./feedback.js";
+import {
+    aplicarCorBadge,
+    CORES_STATUS_CANO,
+    criarCelula,
+    formatarData,
+    preencherFormulario,
+} from "./utils.js";
+
 const modal = document.querySelector("#modal-cano");
-const btnEditarCano = document.querySelector("#btn-editar-cano")
-const modelForm = document.querySelector("#form-cano")
-const buttonCloseModal = document.querySelector("#close-button-modal")
-const modalTitle = document.querySelector("#titulo-modal")
-const submitButton = document.querySelector("#submit-button")
-const closeButtonDetalhe = document.querySelector("#close-button-detalhe-cano")
-const btnExcluirCano = document.querySelector("#btn-excluir-cano")
-const confirmacaoCanoModal = document.querySelector("#modal-confirm-action")
-const confirmacaoCanoBotao = document.querySelector("#modal-confirm-action-button")
-const confirmacaoCanoTitulo = document.querySelector("#modal-confirm-action-titulo")
-const confirmacaoCanoMensagem = document.querySelector("#modal-confirm-action-mensagem")
-let canoParaExcluir = null
+const btnEditarCano = document.querySelector("#btn-editar-cano");
+const modelForm = document.querySelector("#form-cano");
+const buttonCloseModal = modal?.querySelector("#close-button-modal");
+const modalTitle = document.querySelector("#titulo-modal");
+const submitButton = document.querySelector("#submit-button");
+const closeButtonDetalhe = document.querySelector("#close-button-detalhe-cano");
+const btnExcluirCano = document.querySelector("#btn-excluir-cano");
+const confirmacaoCanoModal = document.querySelector("#modal-confirm-action");
+const confirmacaoCanoBotao = document.querySelector("#modal-confirm-action-button");
+const confirmacaoCanoTitulo = document.querySelector("#modal-confirm-action-titulo");
+const confirmacaoCanoMensagem = document.querySelector("#modal-confirm-action-mensagem");
+let canoParaExcluir = null;
+
+const baseActionUrl = modelForm?.getAttribute("action") || "";
 
 btnEditarCano?.addEventListener("click", () => {
-    modalTitle.textContent = "Editar Cano"
-    submitButton.textContent = "Salvar"
+    if (!window.canoSelecionado) return;
+
+    modalTitle.textContent = "Editar Cano";
+    submitButton.textContent = "Salvar";
     modelForm.reset();
-    preencherFormulario(canoSelecionado, modelForm);
-    modelForm.action += canoSelecionado.id + "/"
-    modelForm.dataset.method = "PATCH"
+    preencherFormulario(window.canoSelecionado, modelForm);
+    modelForm.action = `${baseActionUrl}${window.canoSelecionado.id}/`;
+    modelForm.dataset.method = "PATCH";
     modal.showModal();
 });
 
@@ -32,8 +45,8 @@ submitButton?.addEventListener("click", async (event) => {
     if (!modelForm.reportValidity()) return;
 
     const formData = new FormData(modelForm);
-
     const payload = Object.fromEntries(formData.entries());
+    const canoId = window.canoSelecionado?.id;
 
     try {
         const response = await fetch(modelForm.action, {
@@ -46,105 +59,96 @@ submitButton?.addEventListener("click", async (event) => {
             body: JSON.stringify(payload),
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => null);
 
         if (!response.ok) {
-            console.error("Erro ao editar:", data);
+            mostrarFeedback(mensagemDeErro(data, "Não foi possível salvar o cano.", modelForm), "erro");
             return;
         }
 
         modal.close();
+        mostrarFeedback("Cano salvo com sucesso.");
 
         await listarCanos();
 
+        if (canoId != null) {
+            tabela?.querySelector(`tr[data-cano-id="${canoId}"]`)?.click();
+        }
     } catch (error) {
         console.error("Erro na requisição:", error);
+        mostrarFeedback("Erro de comunicação com o servidor. Tente novamente.", "erro");
     }
-
 });
 
-function preencherFormulario(dados, formulario) {
-    Object.entries(dados).forEach(([campo, valor]) => {
-        const elemento = formulario.elements.namedItem(campo);
-
-        if (elemento) {
-            elemento.value = valor ?? "";
-        }
-    });
-}
-
-function formatarData(data) {
-    return new Date(data).toLocaleDateString("pt-BR");
-}
-
-let canos = []
-window.canoSelecionado = null
+let canos = [];
+window.canoSelecionado = null;
 
 async function listarCanos() {
-    const tabela = document.querySelector("#lista-canos")
+    const tabela = document.querySelector("#lista-canos");
+    if (!tabela) return;
 
     try {
         const response = await fetch(tabela.dataset.apiUrl);
 
-        if (!response.ok){
-            throw new Error("Erro ao buscar os canos.")
+        if (!response.ok) {
+            throw new Error("Erro ao buscar os canos.");
         }
 
-        canos = await response.json()
+        const data = await response.json();
+        canos = Array.isArray(data) ? data : data.results;
 
-        renderizarCanos(canos)
-    } catch(error){
-        console.log(error);
+        renderizarCanos(canos);
+    } catch (error) {
+        console.error(error);
+        mostrarFeedback("Não foi possível carregar os canos.", "erro");
     }
 }
 
-listarCanos()
+listarCanos();
 
-function renderizarCanos(canos){
-    const tabela = document.querySelector("#lista-canos")
+function renderizarCanos(canos) {
+    const tabela = document.querySelector("#lista-canos");
 
-    tabela.innerHTML = ""
+    tabela.innerHTML = "";
 
     canos.forEach((cano) => {
-        const linha = document.createElement("tr")
+        const linha = document.createElement("tr");
 
-        linha.classList.add("border", "border-gray-200", "cursor-pointer", "hover:bg-gray-200")
+        linha.classList.add(
+            "border",
+            "border-gray-200",
+            "cursor-pointer",
+            "not-[.linha-selecionada]:hover:bg-sky-200"
+        );
 
-        linha.dataset.canoId = cano.id
+        linha.dataset.canoId = cano.id;
 
-        const campos = [
-            cano.codigo,
-            cano.material_nome,
-            `${cano.diametro} mm`,
-            cano.status,
-            `${formatarData(cano.atualizado_em)}`,
-        ]
+        const colunas = [
+            { valor: cano.codigo },
+            { valor: cano.material_nome },
+            { valor: `${cano.diametro} mm` },
+            {
+                valor: cano.status_display,
+                badge: { cores: CORES_STATUS_CANO, codigo: cano.status },
+            },
+            { valor: formatarData(cano.atualizado_em) },
+        ];
 
-        campos.forEach((valor) => {
-            const coluna = document.createElement("td")
+        colunas.forEach((coluna) => linha.appendChild(criarCelula(coluna)));
 
-            coluna.classList.add("px-3", "py-3", "text-sm")
-            coluna.textContent = valor ?? "-"
-
-            linha.appendChild(coluna)
-        })
-
-        tabela.appendChild(linha)
-    })
+        tabela.appendChild(linha);
+    });
 }
 
 const tabela = document.querySelector("#lista-canos");
 const containerTabela = document.querySelector("#container-tabela");
 const painelDetalhe = document.querySelector("#painel-detalhe");
 
-tabela.addEventListener("click", (event) => {
-
+tabela?.addEventListener("click", (event) => {
     const linha = event.target.closest("tr");
-
     if (!linha) return;
 
     const linhaAnterior = tabela.querySelector(".linha-selecionada");
-
     if (linhaAnterior) {
         linhaAnterior.classList.remove("bg-sky-500", "linha-selecionada");
     }
@@ -156,6 +160,9 @@ tabela.addEventListener("click", (event) => {
     window.canoSelecionado = canos.find(
         (cano) => String(cano.id) === canoId
     );
+
+    if (!window.canoSelecionado) return;
+
     btnExcluirCano?.classList.toggle(
         "hidden",
         window.canoSelecionado.status === "INATIVO"
@@ -163,16 +170,25 @@ tabela.addEventListener("click", (event) => {
 
     painelDetalhe.querySelectorAll("[data-campo]").forEach((elemento) => {
         const campo = elemento.dataset.campo;
-        let valor = canoSelecionado[campo];
+        let valor = window.canoSelecionado[campo];
+
+        if (campo === "status") {
+            aplicarCorBadge(elemento, CORES_STATUS_CANO, window.canoSelecionado.status);
+            valor = window.canoSelecionado.status_display;
+        }
+
+        if (campo === "tipo") {
+            valor = window.canoSelecionado.tipo_display;
+        }
 
         if (campo === "material") {
-            valor = canoSelecionado.material_nome;
+            valor = window.canoSelecionado.material_nome;
         }
         if (campo === "equipe_responsavel") {
-            valor = canoSelecionado.equipe_responsavel_nome;
+            valor = window.canoSelecionado.equipe_responsavel_nome;
         }
         if (campo === "observacoes") {
-            valor = canoSelecionado.observacoes || "Nenhuma observação registrada";
+            valor = window.canoSelecionado.observacoes || "Nenhuma observação registrada";
         }
 
         if (["data_instalacao", "criado_em", "atualizado_em"].includes(campo) && valor) {
@@ -190,20 +206,16 @@ tabela.addEventListener("click", (event) => {
 });
 
 closeButtonDetalhe?.addEventListener("click", () => {
-    painelDetalhe.classList.remove("flex");
-    painelDetalhe.classList.add("hidden");
+    painelDetalhe?.classList.remove("flex");
+    painelDetalhe?.classList.add("hidden");
 
-    containerTabela.classList.remove("w-7/10");
-    containerTabela.classList.add("w-full");
+    containerTabela?.classList.remove("w-7/10");
+    containerTabela?.classList.add("w-full");
 
-    const linhaSelecionada = tabela.querySelector(".linha-selecionada");
+    const linhaSelecionada = tabela?.querySelector(".linha-selecionada");
+    linhaSelecionada?.classList.remove("bg-sky-500", "linha-selecionada");
 
-    if (linhaSelecionada) {
-        linhaSelecionada.classList.remove("bg-sky-500", "linha-selecionada");
-    }
-
-    canoSelecionado = null;
-
+    window.canoSelecionado = null;
 });
 
 btnExcluirCano?.addEventListener("click", async () => {
@@ -238,7 +250,7 @@ btnExcluirCano?.addEventListener("click", async () => {
         confirmacaoCanoBotao.textContent = temAlertas ? "Inativar" : "Excluir";
         confirmacaoCanoModal?.showModal();
     } catch (error) {
-        window.alert(error.message);
+        mostrarFeedback(error.message, "erro");
     } finally {
         btnExcluirCano.disabled = false;
     }
@@ -262,9 +274,15 @@ confirmacaoCanoBotao?.addEventListener("click", async () => {
         );
 
         if (!response.ok) {
-            const data = await response.json().catch(() => ({}));
-            throw new Error(data.detail ?? "Não foi possível excluir o cano.");
+            const data = await response.json().catch(() => null);
+            throw new Error(mensagemDeErro(data, "Não foi possível excluir o cano."));
         }
+
+        mostrarFeedback(
+            response.status === 204
+                ? "Cano excluído com sucesso."
+                : "Cano inativado. Os alertas em aberto foram cancelados."
+        );
 
         confirmacaoCanoModal.close();
         painelDetalhe.classList.remove("flex");
@@ -275,7 +293,7 @@ confirmacaoCanoBotao?.addEventListener("click", async () => {
         canoParaExcluir = null;
         await listarCanos();
     } catch (error) {
-        window.alert(error.message);
+        mostrarFeedback(error.message, "erro");
     } finally {
         confirmacaoCanoBotao.disabled = false;
     }

@@ -1,9 +1,8 @@
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import DjangoModelPermissions, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
 
 from alertas.models import Alerta
 from alertas.permissions import CanResolveAlerts, IsOwnerOrReadOnly
@@ -75,13 +74,9 @@ class AlertaViewSet(GenericModelViewSet):
         alerta = self.get_object()
 
         if alerta.user_id != request.user.id:
-            raise PermissionDenied(
-                "Você só pode excluir alertas criados por você."
-            )
+            raise PermissionDenied("Você só pode excluir alertas criados por você.")
 
         if alerta.status != Alerta.Status.ENVIADO:
-            raise ValidationError(
-                "Só é possível excluir alertas com status ENVIADO."
-            )
+            raise ValidationError("Só é possível excluir alertas com status ENVIADO.")
 
         return super().destroy(request, *args, **kwargs)
