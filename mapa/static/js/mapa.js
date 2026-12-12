@@ -1,11 +1,13 @@
 import {Map, TileLayer, Polyline, CircleMarker, LayerGroup, Marker, DivIcon} from 'leaflet';
 import { mensagemDeErro, mostrarFeedback } from './feedback.js';
+import { criarDetalheCano } from './cano_detalhe.js';
 
 document.addEventListener('DOMContentLoaded', function() {
     // https://leafletjs.com/reference-2.0.0.html#map
     // https://leafletjs.com/reference-2.0.0.html#map-locate
     const addCanoButton = document.querySelector('#add-cano-button');
     const encanamentoLayerCheckbox = document.querySelector('#encanamento-layer-checkbox');
+    const alertasLayerCheckbox = document.querySelector('#alertas-layer-checkbox');
 
     const canoModal = document.querySelector('#modal-cano');
     const closeButtonModal = document.querySelector('#close-button-modal');
@@ -132,7 +134,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let icone = null;
         if (status === 'MANUTENCAO') {
             icone = ICONE_MANUTENCAO;
-        } else if (status !== 'INATIVO' && alertasAbertos > 0) {
+        } else if (status !== 'INATIVO' && alertasAbertos > 0 && alertasLayerCheckbox.checked) {
             icone = iconeAlertas(alertasAbertos);
         }
         if (!icone) {
@@ -145,8 +147,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }).addTo(canosLayer);
     };
 
-    const desenharCano = ({latlngs, cor}) => {
+    const desenharCano = ({latlngs, cor, cano}) => {
         const polyline = new Polyline(latlngs, {color: cor, weight: ESPESSURA_CANO});
+        polyline.on('click', () => {
+            if (can_create_cano) {
+                return;
+            }
+            detalheCano?.mostrar(cano);
+        });
         polyline.on('pointerover', () => {
             polyline.setStyle({weight: ESPESSURA_CANO_HOVER});
             polyline.bringToFront();
@@ -179,6 +187,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 cor,
                 status: cano.status,
                 alertasAbertos: cano.alertas_abertos ?? 0,
+                cano,
             });
         });
         redesenharCanos();
@@ -200,6 +209,28 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     getAllCanos();
+
+    const recarregarCanos = () => {
+        polyline_coords = [];
+        return getAllCanos();
+    };
+
+    const detalheCano = criarDetalheCano(document.querySelector('#modal-detalhe-cano'), {
+        aoSalvar: async (canoId) => {
+            await recarregarCanos();
+            const atualizado = canosRenderizados.find(({cano}) => String(cano.id) === String(canoId));
+            if (atualizado) {
+                detalheCano.mostrar(atualizado.cano);
+            }
+        },
+        aoExcluir: () => recarregarCanos(),
+    });
+
+    document.addEventListener('alerta-salvo', () => {
+        if (encanamentoLayerCheckbox.checked) {
+            recarregarCanos();
+        }
+    });
 
     map.on('click', function(e) {
         if (!can_create_cano) {
@@ -292,11 +323,15 @@ document.addEventListener('DOMContentLoaded', function() {
             polyline_coords = [];
             canosRenderizados = [];
             canosLayer.clearLayers();
-            map.eachLayer(function(layer) {
-                if (layer instanceof Polyline) {
-                    map.removeLayer(layer);
-                }
-            });
+        }
+    });
+
+    alertasLayerCheckbox.addEventListener('change', function() {
+        if (this.checked) {
+            getAllCanos();
+        } else {
+            canosLayer.clearLayers();
+            redesenharCanos();
         }
     });
 
@@ -305,6 +340,9 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     form.addEventListener("submit", async (event) => {
+        if (form.dataset.method === 'PATCH') {
+            return;
+        }
         event.preventDefault();
 
         if (!form.reportValidity()) return;

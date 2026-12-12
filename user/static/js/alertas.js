@@ -423,6 +423,7 @@ formAlerta?.addEventListener("submit", async (event) => {
         const alertaIdAtualizado = modoEdit ? alertaSelecionado?.id : null;
 
         mostrarFeedback(modoEdit ? "Alerta atualizado com sucesso." : "Alerta criado com sucesso.");
+        document.dispatchEvent(new CustomEvent("alerta-salvo", { detail: data }));
         modalAlerta.close();
         formAlerta.reset();
 
