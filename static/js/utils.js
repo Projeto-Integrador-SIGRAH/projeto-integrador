@@ -32,8 +32,8 @@ export const CORES_STATUS_ALERTA = {
 
 export const CORES_GRAVIDADE = {
     ALTA: ["bg-red-50", "border-red-600", "text-red-600"],
-    MEDIA: ["bg-yellow-50", "border-yellow-600", "text-yellow-700"],
-    BAIXA: ["bg-gray-200", "border-gray-500", "text-gray-700"],
+    MEDIA: ["bg-orange-50", "border-orange-500", "text-orange-700"],
+    BAIXA: ["bg-yellow-50", "border-yellow-600", "text-yellow-700"],
 };
 
 const CORES_PADRAO = ["bg-gray-100", "border-gray-400", "text-gray-600"];
