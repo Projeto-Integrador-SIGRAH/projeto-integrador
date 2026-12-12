@@ -191,6 +191,40 @@ class CanoAPITests(TestCase):
 
         self.assertFalse(Cano.objects.filter(codigo="CANO-002").exists())
 
+    def test_create_cano_without_equipe_responsavel(self):
+        """Equipe responsável é obrigatória no cadastro."""
+        self.authenticate(self.admin)
+        data = self.get_cano_data(codigo="CANO-003")
+        del data["equipe_responsavel"]
+
+        response = self.client.post(self.list_url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("equipe_responsavel", response.data)
+        self.assertFalse(Cano.objects.filter(codigo="CANO-003").exists())
+
+    def test_create_cano_with_null_equipe_responsavel(self):
+        """Não deve aceitar equipe responsável nula."""
+        response = self.create_cano(codigo="CANO-004", equipe_responsavel=None)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("equipe_responsavel", response.data)
+        self.assertFalse(Cano.objects.filter(codigo="CANO-004").exists())
+
+    def test_cannot_remove_equipe_responsavel_on_update(self):
+        """Não deve permitir apagar a equipe responsável de um cano existente."""
+        cano_id = self.create_cano().data["id"]
+
+        response = self.client.patch(
+            self.get_detail_url(cano_id),
+            {"equipe_responsavel": None},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("equipe_responsavel", response.data)
+        self.assertEqual(Cano.objects.get(pk=cano_id).equipe_responsavel, self.equipe)
+
     def test_admin_can_list_canos(self):
         """Administrador deve conseguir listar os canos."""
         self.create_cano()

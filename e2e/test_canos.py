@@ -245,6 +245,27 @@ def test_formulario_invalido_nao_envia(logar, admin, criar_cano, url):
     assert requisicoes == []
 
 
+def test_edicao_traz_a_equipe_atual_e_exige_equipe(
+    logar, admin, criar_cano, equipe, url
+):
+    cano = criar_cano()
+    page = abrir_canos(logar, admin, url)
+    selecionar(page, cano)
+    page.locator("#btn-editar-cano").click()
+    campo = page.locator('#form-cano [name="equipe_responsavel"]')
+    expect(campo).to_have_value(str(equipe.pk))
+    campo.select_option("")
+
+    requisicoes = []
+    page.on("request", lambda r: r.method == "PATCH" and requisicoes.append(r))
+    page.locator("#submit-button").click()
+    page.wait_for_timeout(300)
+
+    assert requisicoes == []
+    cano.refresh_from_db()
+    assert cano.equipe_responsavel == equipe
+
+
 def test_erro_sem_corpo_json_usa_mensagem_padrao(logar, admin, criar_cano, url):
     cano = criar_cano()
     page = abrir_canos(logar, admin, url)

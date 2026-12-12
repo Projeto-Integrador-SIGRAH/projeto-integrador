@@ -56,6 +56,9 @@ class User(AbstractUser, PermissionsMixin):
     is_approved = models.BooleanField(default=False)
     is_rejected = models.BooleanField(default=False)
     cpf = models.CharField(max_length=11, unique=True, null=True)
+    equipe = models.ForeignKey(
+        "canos.Equipe", on_delete=models.SET_NULL, null=True, blank=True
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []  # noqa: RUF012
