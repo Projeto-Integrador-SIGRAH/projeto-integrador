@@ -1,4 +1,4 @@
-import {Map, TileLayer, Polyline} from 'leaflet';
+import {Map, TileLayer, Polyline, CircleMarker, LayerGroup} from 'leaflet';
 import { mensagemDeErro, mostrarFeedback } from './feedback.js';
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -30,22 +30,91 @@ document.addEventListener('DOMContentLoaded', function() {
         MANUTENCAO: '#FFD700',
         INATIVO: '#9CA3AF',
     };
+    const COR_PADRAO_CANO = 'blue';
+    const ESPESSURA_CANO = 6;
+    const ESPESSURA_CANO_HOVER = 8;
+
+    const ESTILO_JUNCAO = {
+        radius: 6,
+        color: '#1F2937',
+        weight: 2,
+        fillColor: '#FFFFFF',
+        fillOpacity: 1,
+        interactive: false,
+        className: 'cano-juncao',
+    };
+
+    const ESTILO_PONTA = {
+        radius: 3,
+        color: '#FFFFFF',
+        weight: 1,
+        fillOpacity: 1,
+        interactive: false,
+        className: 'cano-ponta',
+    };
+
+    const canosLayer = new LayerGroup().addTo(map);
+    let canosRenderizados = [];
 
     let clickedLatLngs = [];
     // https://leafletjs.com/reference-2.0.0.html#polyline
     let polyline_path = null;
     let polyline_coords = [];
     let polyline_to_create = [];
+    let trecho_desenhado = null;
 
-    const renderCanos = (canos) => {
+    const chavePonto = ({lat, lng}) => `${lat.toFixed(7)},${lng.toFixed(7)}`;
+
+    const desenharPontas = (canos) => {
+        const pontas = {};
+        canos.forEach(({latlngs, cor}) => {
+            [latlngs[0], latlngs[latlngs.length - 1]].forEach((latlng) => {
+                const chave = chavePonto(latlng);
+                // atribuição de coalescência nula
+                pontas[chave] ??= {latlng, cores: []};
+                pontas[chave].cores.push(cor);
+            });
+        });
+
+        Object.values(pontas).forEach(({latlng, cores}) => {
+            const estilo = cores.length > 1
+                ? ESTILO_JUNCAO
+                : {...ESTILO_PONTA, fillColor: cores[0]};
+            new CircleMarker(latlng, estilo).addTo(canosLayer);
+        });
+    };
+
+    const desenharCano = ({latlngs, cor}) => {
+        const polyline = new Polyline(latlngs, {color: cor, weight: ESPESSURA_CANO});
+        polyline.on('pointerover', () => {
+            polyline.setStyle({weight: ESPESSURA_CANO_HOVER});
+            polyline.bringToFront();
+        });
+        polyline.on('pointerout', () => {
+            polyline.setStyle({weight: ESPESSURA_CANO});
+            polyline.bringToBack();
+        });
+        polyline.addTo(canosLayer);
+    };
+
+    const redesenharCanos = () => {
+        canosLayer.clearLayers();
+        canosRenderizados.forEach(desenharCano);
+        desenharPontas(canosRenderizados);
+    };
+
+    const adicionarCanos = (canos) => {
         canos.forEach((cano) => {
             const coords = JSON.parse(cano.coordenadas);
             const latlngs = coords.map(coord => ({lat: coord[0], lng: coord[1]}));
+            if (latlngs.length < 2) {
+                return;
+            }
             polyline_coords.push(...latlngs);
-            const color = CORES_STATUS_CANO[cano.status] ?? 'blue';
-            const polyline = new Polyline(latlngs, {color: color});
-            polyline.addTo(map);
+            const cor = CORES_STATUS_CANO[cano.status] ?? COR_PADRAO_CANO;
+            canosRenderizados.push({latlngs, cor});
         });
+        redesenharCanos();
     };
 
     const getAllCanos = async () => {
@@ -55,7 +124,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 throw new Error('Erro ao buscar os canos.');
             }
             const data = await response.json();
-            renderCanos(Array.isArray(data) ? data : data.results);
+            canosRenderizados = [];
+            adicionarCanos(Array.isArray(data) ? data : data.results);
         } catch (error) {
             console.error(error);
             mostrarFeedback('Não foi possível carregar os canos no mapa.', 'erro');
@@ -97,8 +167,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
         clickedLatLngs.push(latlng);
-        polyline_path = new Polyline(clickedLatLngs, {color: 'blue'})
+        polyline_path = new Polyline(clickedLatLngs, {color: COR_PADRAO_CANO, weight: ESPESSURA_CANO})
         polyline_path.addTo(map);
+        trecho_desenhado = polyline_path;
     });
 
     map.on('pointermove', function(e) {
@@ -152,6 +223,8 @@ document.addEventListener('DOMContentLoaded', function() {
             getAllCanos();
         } else {
             polyline_coords = [];
+            canosRenderizados = [];
+            canosLayer.clearLayers();
             map.eachLayer(function(layer) {
                 if (layer instanceof Polyline) {
                     map.removeLayer(layer);
@@ -196,6 +269,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
             form.reset();
             canoModal.close();
+            trecho_desenhado?.remove();
+            trecho_desenhado = null;
+            if (data) {
+                adicionarCanos([data]);
+            }
             mostrarFeedback('Cano cadastrado com sucesso.');
 
         } catch (error) {
