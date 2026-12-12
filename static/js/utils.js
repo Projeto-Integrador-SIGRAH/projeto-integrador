@@ -1,5 +1,9 @@
 export function formatarData(data) {
-    return new Date(data).toLocaleDateString("pt-BR");
+    const somenteData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data ?? "");
+    const valor = somenteData
+        ? new Date(Number(somenteData[1]), Number(somenteData[2]) - 1, Number(somenteData[3]))
+        : new Date(data);
+    return valor.toLocaleDateString("pt-BR");
 }
 
 export function preencherFormulario(dados, formulario) {

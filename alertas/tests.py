@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from alertas.models import Alerta
-from canos.models import Cano, Material
+from canos.models import Cano, Equipe, Material
 from user.models import User
 from user.permissions import GROUPS_TYPE
 
@@ -56,6 +56,7 @@ class AlertaAPITests(TestCase):
         cls.outro_cidadao.groups.add(cls.cidadao_group)
 
         cls.material = Material.objects.create(tipo="PVC")
+        cls.equipe = Equipe.objects.create(nome="Equipe de manutenção")
 
     def setUp(self):
         self.client = APIClient()
@@ -65,6 +66,7 @@ class AlertaAPITests(TestCase):
             coordenadas="[[-5.7900, -38.2000], [-5.7910, -38.2010]]",
             diametro=100,
             material=self.material,
+            equipe_responsavel=self.equipe,
             status=Cano.Status.DISPONIVEL,
             data_instalacao=timezone.now().date(),
             user=self.admin,
@@ -400,6 +402,7 @@ class AlertaAPITests(TestCase):
             coordenadas="[[-5.7920, -38.2020], [-5.7930, -38.2030]]",
             diametro=100,
             material=self.material,
+            equipe_responsavel=self.equipe,
             status=Cano.Status.DISPONIVEL,
             data_instalacao=timezone.now().date(),
             user=self.admin,

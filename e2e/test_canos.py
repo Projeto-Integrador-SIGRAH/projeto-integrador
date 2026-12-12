@@ -106,17 +106,12 @@ def test_detalhe_mostra_campos_formatados(logar, admin, criar_cano, url):
     expect(page.locator("#lista-canos .linha-selecionada")).to_have_count(1)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: formatarData faz new Date('2026-01-01'), que é meia-noite UTC; "
-    "no Brasil (UTC-3) a data de instalação aparece um dia antes (31/12/2025).",
-)
 def test_data_de_instalacao_nao_volta_um_dia(logar, admin, criar_cano, url):
     cano = criar_cano()
     page = abrir_canos(logar, admin, url)
     selecionar(page, cano)
     expect(page.locator('#painel-detalhe [data-campo="data_instalacao"]')).to_have_text(
-        "01/01/2026", timeout=1000
+        "01/01/2026"
     )
 
 
@@ -248,6 +243,27 @@ def test_formulario_invalido_nao_envia(logar, admin, criar_cano, url):
     page.locator("#submit-button").click()
     page.wait_for_timeout(300)
     assert requisicoes == []
+
+
+def test_edicao_traz_a_equipe_atual_e_exige_equipe(
+    logar, admin, criar_cano, equipe, url
+):
+    cano = criar_cano()
+    page = abrir_canos(logar, admin, url)
+    selecionar(page, cano)
+    page.locator("#btn-editar-cano").click()
+    campo = page.locator('#form-cano [name="equipe_responsavel"]')
+    expect(campo).to_have_value(str(equipe.pk))
+    campo.select_option("")
+
+    requisicoes = []
+    page.on("request", lambda r: r.method == "PATCH" and requisicoes.append(r))
+    page.locator("#submit-button").click()
+    page.wait_for_timeout(300)
+
+    assert requisicoes == []
+    cano.refresh_from_db()
+    assert cano.equipe_responsavel == equipe
 
 
 def test_erro_sem_corpo_json_usa_mensagem_padrao(logar, admin, criar_cano, url):

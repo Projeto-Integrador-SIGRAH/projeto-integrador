@@ -75,6 +75,7 @@ class UserRegistrationSerializer(
         extra_kwargs = {  # noqa: RUF012
             "matricula": {"required": False, "allow_blank": True},
             "cpf": {"required": False, "allow_blank": True},
+            "email": {"validators": []},
         }
 
     def validate_email(self, value):

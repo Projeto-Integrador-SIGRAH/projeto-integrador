@@ -5,7 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import falhar_api
+from e2e.conftest import falhar_api, toasts
 from user.models import User
 from user.permissions import GROUPS_TYPE
 
@@ -94,12 +94,6 @@ def test_listas_vazias(logar, admin, url):
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: user/api/views.py usa has_perm('approve_administrator') sem o "
-    "prefixo do app ('user.approve_administrator'), então só superusuário consegue "
-    "aprovar/rejeitar; o admin comum recebe 403.",
-)
 def test_aprovar_administrador(logar, admin, pendente, url):
     page = abrir_aprovacoes(logar, admin, url)
     page.locator("#lista-admins-pendentes").get_by_role(
@@ -110,7 +104,9 @@ def test_aprovar_administrador(logar, admin, pendente, url):
     )
     page.locator("#modal-confirm-action-button").click()
 
-    expect(page.locator("#lista-admins-ativos tr")).to_have_count(2, timeout=2000)
+    expect(toasts(page)).to_have_text(["Administrador aprovado com sucesso.×"])
+    expect(page.locator("#modal-confirm-action")).not_to_have_attribute("open", "")
+    expect(page.locator("#lista-admins-ativos tr")).to_have_count(2)
     expect(page.locator("#lista-admins-pendentes")).to_contain_text(
         "Nenhum administrador pendente"
     )
@@ -118,12 +114,6 @@ def test_aprovar_administrador(logar, admin, pendente, url):
     assert pendente.is_approved and pendente.is_active
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: user/api/views.py usa has_perm('approve_administrator') sem o "
-    "prefixo do app ('user.approve_administrator'), então só superusuário consegue "
-    "aprovar/rejeitar; o admin comum recebe 403.",
-)
 def test_rejeitar_administrador(logar, admin, pendente, url):
     page = abrir_aprovacoes(logar, admin, url)
     page.locator("#lista-admins-pendentes").get_by_role(
@@ -134,8 +124,9 @@ def test_rejeitar_administrador(logar, admin, pendente, url):
     )
     page.locator("#modal-confirm-action-button").click()
 
+    expect(toasts(page)).to_have_text(["Cadastro de administrador rejeitado.×"])
     expect(page.locator("#lista-admins-pendentes")).to_contain_text(
-        "Nenhum administrador pendente", timeout=2000
+        "Nenhum administrador pendente"
     )
     pendente.refresh_from_db()
     assert pendente.is_rejected and not pendente.is_active
@@ -160,73 +151,46 @@ def test_clique_fora_dos_botoes_nao_abre_modal(logar, admin, pendente, url):
     expect(page.locator("#modal-confirm-action")).not_to_have_attribute("open", "")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="UX: o erro da aprovação aparece num alert() do navegador, não no "
-    "componente de feedback.",
+@pytest.mark.parametrize(
+    ("status", "corpo", "mensagem"),
+    [
+        (400, '{"detail": "Não pode."}', "Não pode."),
+        (500, "{}", "Não foi possível realizar a operação."),
+        (500, "erro interno", "Não foi possível realizar a operação."),
+    ],
+    ids=["com-detail", "sem-detail", "sem-json"],
 )
-def test_erro_ao_aprovar_usa_o_feedback(logar, admin, pendente, url):
-    from e2e.conftest import toasts
-
+def test_erro_ao_aprovar_usa_o_feedback(
+    logar, admin, pendente, url, status, corpo, mensagem
+):
     page = abrir_aprovacoes(logar, admin, url)
-    falhar_api(page, "**/approve/", status=400, corpo='{"detail": "Não pode."}')
-    page.on("dialog", lambda dialog: dialog.dismiss())
+    falhar_api(page, "**/approve/", status=status, corpo=corpo)
     page.locator("#lista-admins-pendentes").get_by_role(
         "button", name="Aprovar"
     ).click()
     page.locator("#modal-confirm-action-button").click()
-    expect(toasts(page)).to_have_text(["Não pode.×"], timeout=1500)
 
-
-def test_erro_ao_aprovar_mostra_o_motivo(logar, admin, pendente, url):
-    page = abrir_aprovacoes(logar, admin, url)
-    falhar_api(page, "**/approve/", status=400, corpo='{"detail": "Não pode."}')
-    mensagens = []
-    page.on(
-        "dialog", lambda dialog: (mensagens.append(dialog.message), dialog.dismiss())
-    )
-    page.locator("#lista-admins-pendentes").get_by_role(
-        "button", name="Aprovar"
-    ).click()
-    page.locator("#modal-confirm-action-button").click()
+    expect(toasts(page)).to_have_text([f"{mensagem}×"])
+    expect(page.locator("#modal-confirm-action")).not_to_have_attribute("open", "")
     expect(
         page.locator("#lista-admins-pendentes").get_by_role("button", name="Aprovar")
     ).to_be_enabled()
-    assert mensagens == ["Não pode."]
+    assert page.erros_js == []
+    pendente.refresh_from_db()
+    assert not pendente.is_approved
 
 
-def test_erro_sem_detail_ao_aprovar(logar, admin, pendente, url):
-    page = abrir_aprovacoes(logar, admin, url)
-    falhar_api(page, "**/approve/", status=500, corpo="{}")
-    mensagens = []
-    page.on(
-        "dialog", lambda dialog: (mensagens.append(dialog.message), dialog.dismiss())
-    )
-    page.locator("#lista-admins-pendentes").get_by_role(
-        "button", name="Aprovar"
-    ).click()
-    page.locator("#modal-confirm-action-button").click()
-    expect(
-        page.locator("#lista-admins-pendentes").get_by_role("button", name="Aprovar")
-    ).to_be_enabled()
-    assert mensagens == ["Não foi possível realizar a operação."]
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="UX: se a lista de administradores falhar, a tela fica vazia sem aviso.",
-)
 def test_falha_ao_listar_administradores_avisa(logar, admin, url):
-    from e2e.conftest import toasts
-
     page = logar(admin)
     falhar_api(page, "**/api/users/")
     page.goto(url("/user/aprovacoes/"))
-    expect(toasts(page)).to_have_count(1, timeout=1500)
+    expect(toasts(page)).to_have_text(
+        ["Não foi possível carregar os administradores.×"]
+    )
 
 
 def test_superusuario_aprova_e_rejeita(criar_usuario, logar, url):
-    """Caminho feliz da tela (hoje só o superusuário passa na checagem da API)."""
+    """O superusuário também aprova e rejeita."""
     chefe = criar_usuario(
         "chefe@sigrah.test",
         GROUPS_TYPE.ADMIN,

@@ -123,7 +123,7 @@ class UserModelViewSet(GenericModelViewSet):
         user_obj = self.get_object()
 
         if not (
-            (user.is_superuser or user.has_perm("approve_administrator"))
+            (user.is_superuser or user.has_perm("user.approve_administrator"))
             and user_obj.groups.filter(name="ADMIN").exists()
         ):
             raise PermissionDenied("Você não tem permissão para realizar esta ação.")

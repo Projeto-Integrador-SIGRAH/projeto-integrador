@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from canos.models import Cano
-from e2e.conftest import falhar_api, toasts
+from e2e.conftest import derrubar_rede, falhar_api, toasts
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -90,12 +90,12 @@ def desenhar_trecho(page, inicio, fim):
     expect(page.locator("#modal-cano")).to_have_attribute("open", "")
 
 
-def preencher_cano(page, codigo):
+def preencher_cano(page, codigo, equipe):
     form = page.locator("#form-cano")
     form.locator('[name="codigo"]').fill(codigo)
     form.locator('[name="diametro"]').fill("75")
     form.locator('[name="material"]').select_option(index=1)
-    form.locator('[name="equipe_responsavel"]').select_option(index=1)
+    form.locator('[name="equipe_responsavel"]').select_option(str(equipe.pk))
     form.locator('[name="data_instalacao"]').fill("2026-02-10")
 
 
@@ -108,7 +108,7 @@ def test_admin_desenha_e_cadastra_cano(logar, admin, material, equipe, url):
         (caixa["x"] + 300, caixa["y"] + 300),
         (caixa["x"] + 500, caixa["y"] + 350),
     )
-    preencher_cano(page, "NOVO-001")
+    preencher_cano(page, "NOVO-001", equipe)
     with page.expect_response(
         lambda r: r.url.endswith("/api/canos/") and r.request.method == "POST"
     ) as resposta:
@@ -116,14 +116,16 @@ def test_admin_desenha_e_cadastra_cano(logar, admin, material, equipe, url):
     assert resposta.value.status == 201
 
     expect(page.locator("#modal-cano")).not_to_have_attribute("open", "")
+    expect(toasts(page)).to_have_text(["Cano cadastrado com sucesso.×"])
     cano = Cano.objects.get(codigo="NOVO-001")
+    assert cano.equipe_responsavel == equipe
     coordenadas = json.loads(cano.coordenadas)
     assert len(coordenadas) == 2
     assert all(len(ponto) == 2 for ponto in coordenadas)
 
 
 def test_novo_trecho_encaixa_na_ponta_de_um_cano_existente(
-    logar, admin, criar_cano, url
+    logar, admin, criar_cano, equipe, url
 ):
     existente = criar_cano()
     ponta_final = json.loads(existente.coordenadas)[-1]
@@ -138,7 +140,7 @@ def test_novo_trecho_encaixa_na_ponta_de_um_cano_existente(
 
     page.locator("#add-cano-button").click()
     desenhar_trecho(page, (ponta[0] - 150, ponta[1] + 150), ponta)
-    preencher_cano(page, "ENCAIXE-01")
+    preencher_cano(page, "ENCAIXE-01", equipe)
     with page.expect_response(
         lambda r: r.url.endswith("/api/canos/") and r.request.method == "POST"
     ):
@@ -147,6 +149,29 @@ def test_novo_trecho_encaixa_na_ponta_de_um_cano_existente(
     novo = json.loads(Cano.objects.get(codigo="ENCAIXE-01").coordenadas)
     # O ponto final do trecho novo é exatamente a ponta do cano existente.
     assert novo[-1] == pytest.approx(ponta_final)
+
+
+def test_cadastro_sem_equipe_nao_envia(logar, admin, material, equipe, url):
+    page = abrir_mapa(logar, admin, url)
+    page.locator("#add-cano-button").click()
+    caixa = page.locator("#map").bounding_box()
+    desenhar_trecho(
+        page, (caixa["x"] + 300, caixa["y"] + 300), (caixa["x"] + 450, caixa["y"] + 300)
+    )
+    preencher_cano(page, "SEM-EQUIPE", equipe)
+    campo = page.locator('#form-cano [name="equipe_responsavel"]')
+    campo.select_option("")
+    expect(campo).to_have_attribute("required", "")
+
+    requisicoes = []
+    page.on("request", lambda r: r.method == "POST" and requisicoes.append(r))
+    page.locator("#submit-button").click()
+    page.wait_for_timeout(300)
+
+    assert requisicoes == []
+    assert not campo.evaluate("el => el.checkValidity()")
+    expect(page.locator("#modal-cano")).to_have_attribute("open", "")
+    assert not Cano.objects.exists()
 
 
 def test_fechar_modal_de_cadastro(logar, admin, url):
@@ -161,19 +186,16 @@ def test_fechar_modal_de_cadastro(logar, admin, url):
     assert not Cano.objects.exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="UX/BUG: o erro do cadastro vai para alert('Erro ao cadastrar:', ...) "
-    "(o 2º argumento é ignorado, então o motivo não aparece) e não usa o feedback.",
-)
-def test_erro_no_cadastro_mostra_o_motivo(logar, admin, material, equipe, url):
+def test_erro_no_cadastro_mostra_o_motivo_e_permite_reenviar(
+    logar, admin, material, equipe, url
+):
     page = abrir_mapa(logar, admin, url)
     page.locator("#add-cano-button").click()
     caixa = page.locator("#map").bounding_box()
     desenhar_trecho(
         page, (caixa["x"] + 300, caixa["y"] + 300), (caixa["x"] + 450, caixa["y"] + 300)
     )
-    preencher_cano(page, "DUP-001")
+    preencher_cano(page, "DUP-001", equipe)
     falhar_api(
         page,
         "**/api/canos/",
@@ -181,44 +203,42 @@ def test_erro_no_cadastro_mostra_o_motivo(logar, admin, material, equipe, url):
         corpo='{"codigo": ["Já existe um cano com este código."]}',
         metodo="POST",
     )
-    page.on("dialog", lambda dialog: dialog.dismiss())
     page.locator("#submit-button").click()
-    expect(toasts(page).first).to_contain_text(
-        "Já existe um cano com este código.", timeout=1500
-    )
+    expect(toasts(page)).to_have_text(["Código: Já existe um cano com este código.×"])
+    expect(page.locator("#modal-cano")).to_have_attribute("open", "")
+
+    # Corrigido o problema, o reenvio usa o mesmo trecho desenhado.
+    page.unroute("**/api/canos/")
+    page.locator('#form-cano [name="codigo"]').fill("DUP-002")
+    with page.expect_response(
+        lambda r: r.url.endswith("/api/canos/") and r.request.method == "POST"
+    ) as resposta:
+        page.locator("#submit-button").click()
+    assert resposta.value.status == 201
+    assert len(json.loads(Cano.objects.get(codigo="DUP-002").coordenadas)) == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="UX: se a API de canos falhar, o mapa fica vazio sem nenhum aviso "
-    "(só console.error).",
-)
 def test_falha_ao_carregar_canos_avisa_o_usuario(logar, admin, url):
     page = logar(admin)
     falhar_api(page, "**/api/canos/")
     page.goto(url("/"))
-    expect(toasts(page)).to_have_count(1, timeout=1500)
+    expect(toasts(page)).to_have_text(["Não foi possível carregar os canos no mapa.×"])
+    expect(toasts(page).first).to_have_attribute("role", "alert")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="UX/BUG: sem conexão, o cadastro mostra alert('Erro na requisição:') e "
-    "depois quebra em response.json() (response é undefined); o modal fica aberto "
-    "sem explicação no feedback.",
-)
 def test_queda_de_rede_no_cadastro_avisa_no_feedback(
     logar, admin, material, equipe, url
 ):
-    from e2e.conftest import derrubar_rede
-
     page = abrir_mapa(logar, admin, url)
     page.locator("#add-cano-button").click()
     caixa = page.locator("#map").bounding_box()
     desenhar_trecho(
         page, (caixa["x"] + 300, caixa["y"] + 300), (caixa["x"] + 450, caixa["y"] + 300)
     )
-    preencher_cano(page, "REDE-001")
+    preencher_cano(page, "REDE-001", equipe)
     derrubar_rede(page, "**/api/canos/", metodo="POST")
-    page.on("dialog", lambda dialog: dialog.dismiss())
     page.locator("#submit-button").click()
-    expect(toasts(page)).to_have_count(1, timeout=1500)
+    expect(toasts(page)).to_have_text(
+        ["Erro de comunicação com o servidor. Tente novamente.×"]
+    )
+    expect(page.locator("#modal-cano")).to_have_attribute("open", "")
