@@ -1,4 +1,4 @@
-import {Map, TileLayer, Polyline, CircleMarker, LayerGroup} from 'leaflet';
+import {Map, TileLayer, Polyline, CircleMarker, LayerGroup, Marker, DivIcon} from 'leaflet';
 import { mensagemDeErro, mostrarFeedback } from './feedback.js';
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -33,6 +33,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const COR_PADRAO_CANO = 'blue';
     const ESPESSURA_CANO = 6;
     const ESPESSURA_CANO_HOVER = 8;
+    const QUANTIDADE_ALERTAS_RED = 5
 
     const ESTILO_JUNCAO = {
         radius: 6,
@@ -52,6 +53,39 @@ document.addEventListener('DOMContentLoaded', function() {
         interactive: false,
         className: 'cano-ponta',
     };
+
+    const SVG_MANUTENCAO = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <circle cx="16" cy="16" r="15" fill="#FFD700" stroke="#1F2937" stroke-width="2"/>
+            <g fill="none" stroke="#1F2937" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 13.5 L15 19.5 L12 24"/>
+                <path d="M15 19.5 L18.5 22 L18.5 25"/>
+                <path d="M13.8 15.5 L19.5 14 L23 21.5"/>
+                <path d="M21 22.5 L25 20.5"/>
+                <path d="M7 25 H25"/>
+            </g>
+            <circle cx="12" cy="10" r="2.4" fill="#1F2937"/>
+            <path d="M9 9 Q12 5.6 15 9 Z" fill="#1F2937"/>
+        </svg>`;
+
+    const ICONE_MANUTENCAO = new DivIcon({
+        html: SVG_MANUTENCAO,
+        className: 'cano-marcador cano-marcador-manutencao',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+    });
+
+    const iconeAlertas = (quantidade) => new DivIcon({
+        html: `<span style="
+            display:flex;align-items:center;justify-content:center;
+            width:26px;height:26px;border-radius:9999px;
+            background:#${quantidade > QUANTIDADE_ALERTAS_RED ? 'DC2626' : 'FFD700'};color:#${quantidade > QUANTIDADE_ALERTAS_RED ? 'FFFFFF' : '000000'};border:2px solid #FFFFFF;
+            box-shadow:0 1px 3px rgba(0,0,0,.4);
+            font:700 12px/1 system-ui,sans-serif;">${quantidade > 99 ? '99+' : quantidade}</span>`,
+        className: 'cano-marcador cano-marcador-alertas',
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+    });
 
     const canosLayer = new LayerGroup().addTo(map);
     let canosRenderizados = [];
@@ -84,6 +118,33 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     };
 
+    const meioDoCano = (latlngs) => {
+        let latlong = {lat: 0, lng: 0};
+        let delta = {lat: (latlngs[0].lat - latlngs[latlngs.length - 1].lat), lng: (latlngs[0].lng - latlngs[latlngs.length - 1].lng)};
+
+        latlong.lat = latlngs[0].lat - (delta.lat / 2);
+        latlong.lng = latlngs[0].lng - (delta.lng / 2);
+
+        return latlong;
+    };
+
+    const desenharMarcadorDoCano = ({latlngs, status, alertasAbertos}) => {
+        let icone = null;
+        if (status === 'MANUTENCAO') {
+            icone = ICONE_MANUTENCAO;
+        } else if (status !== 'INATIVO' && alertasAbertos > 0) {
+            icone = iconeAlertas(alertasAbertos);
+        }
+        if (!icone) {
+            return;
+        }
+        new Marker(meioDoCano(latlngs), {
+            icon: icone,
+            interactive: false,
+            keyboard: false,
+        }).addTo(canosLayer);
+    };
+
     const desenharCano = ({latlngs, cor}) => {
         const polyline = new Polyline(latlngs, {color: cor, weight: ESPESSURA_CANO});
         polyline.on('pointerover', () => {
@@ -101,6 +162,7 @@ document.addEventListener('DOMContentLoaded', function() {
         canosLayer.clearLayers();
         canosRenderizados.forEach(desenharCano);
         desenharPontas(canosRenderizados);
+        canosRenderizados.forEach(desenharMarcadorDoCano);
     };
 
     const adicionarCanos = (canos) => {
@@ -112,7 +174,12 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             polyline_coords.push(...latlngs);
             const cor = CORES_STATUS_CANO[cano.status] ?? COR_PADRAO_CANO;
-            canosRenderizados.push({latlngs, cor});
+            canosRenderizados.push({
+                latlngs,
+                cor,
+                status: cano.status,
+                alertasAbertos: cano.alertas_abertos ?? 0,
+            });
         });
         redesenharCanos();
     };
