@@ -38,9 +38,7 @@ class Cano(models.Model):
     tipo = models.CharField(max_length=10, choices=Tipo, default=Tipo.AGUA)
     material = models.ForeignKey(Material, on_delete=models.DO_NOTHING)
     status = models.CharField(max_length=15, choices=Status, default=Status.DISPONIVEL)
-    equipe_responsavel = models.ForeignKey(
-        Equipe, on_delete=models.DO_NOTHING, null=True, blank=True
-    )
+    equipe_responsavel = models.ForeignKey(Equipe, on_delete=models.DO_NOTHING)
     data_instalacao = models.DateField(validators=[validate_data_instalacao])
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)

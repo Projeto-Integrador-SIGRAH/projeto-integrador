@@ -117,23 +117,10 @@ def test_cadastro_com_email_repetido(page, url, cidadao):
     page.goto(url("/user/cadastro/"))
     preencher_cadastro(page, cidadao.email)
     page.get_by_role("button", name="Enviar").click()
-    expect(page.locator("#form-errors")).to_contain_text("e-mail já existe")
-    expect(page.get_by_role("button", name="Enviar")).to_be_enabled()
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="UX: o validador único do model responde antes do validate_email, então "
-    "aparece 'usuário com este e-mail já existe.' (minúsculo) e a mensagem "
-    "'Já existe um cadastro com este e-mail.' nunca é usada.",
-)
-def test_cadastro_com_email_repetido_usa_a_mensagem_do_projeto(page, url, cidadao):
-    page.goto(url("/user/cadastro/"))
-    preencher_cadastro(page, cidadao.email)
-    page.get_by_role("button", name="Enviar").click()
     expect(page.locator("#form-errors")).to_have_text(
-        "Já existe um cadastro com este e-mail.", timeout=1500
+        "Já existe um cadastro com este e-mail."
     )
+    expect(page.get_by_role("button", name="Enviar")).to_be_enabled()
 
 
 def test_cadastro_com_senhas_diferentes(page, url):
