@@ -202,6 +202,18 @@ class CanoAPITests(TestCase):
             status.HTTP_200_OK,
         )
 
+    def test_list_includes_diameter_and_status_label(self):
+        """A list response includes fields needed by the table and filters."""
+        self.create_cano(codigo="A-1042", diametro=150)
+        self.authenticate(self.admin)
+
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        cano = next(item for item in response.data if item["codigo"] == "A-1042")
+        self.assertEqual(cano["diametro"], 150)
+        self.assertEqual(cano["status_display"], "Em operação")
+
     def test_cidadao_can_list_canos(self):
         """Cidadão deve conseguir listar os canos."""
         self.create_cano()

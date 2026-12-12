@@ -5,6 +5,8 @@ from canos.models import Cano
 
 
 class CanoSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
     class Meta:
         model = Cano
         fields = [  # noqa: RUF012
@@ -15,6 +17,7 @@ class CanoSerializer(serializers.ModelSerializer):
             "tipo",
             "material",
             "status",
+            "status_display",
             "responsavel",
             "data_instalacao",
             "criado_em",

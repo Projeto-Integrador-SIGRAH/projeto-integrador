@@ -7,28 +7,30 @@
     <section class="flex flex-col gap-4 p-6">
         <h1 class="text-xl font-bold text-sky-950">Canos</h1>
 
-        <form id="filtros-canos" class="flex items-center gap-4 text-sm">
-            <select name="codigo" id="filtro-codigo" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+        <form id="filtros-canos" class="flex items-center gap-4 text-sm" aria-label="Filtros de canos">
+            <label class="sr-only" for="filtro-codigo">Filtrar por ID</label>
+            <select name="id" id="filtro-codigo" aria-label="Filtrar por ID" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
                 <option value="">Todos os IDs</option>
             </select>
-            <select name="material" id="filtro-material" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option value="">Todos os materiais</option>
+            <label class="sr-only" for="filtro-material">Filtrar por material</label>
+            <select name="material" id="filtro-material" aria-label="Filtrar por material" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todos os Materiais</option>
             </select>
-            <select name="status" id="filtro-status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option value="">Todos os status</option>
-                <option value="EM_OPERACAO">Em operação</option>
-                <option value="MANUTENCAO">Manutenção</option>
-                <option value="DISPONIVEL">Disponível</option>
-                <option value="INATIVO">Inativo</option>
+            <label class="sr-only" for="filtro-status">Filtrar por status</label>
+            <select name="status" id="filtro-status" aria-label="Filtrar por status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todos os Status</option>
             </select>
-            <select name="diametro" id="filtro-diametro" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option value="">Todos os diâmetros</option>
+            <label class="sr-only" for="filtro-diametro">Filtrar por diâmetro</label>
+            <select name="diametro" id="filtro-diametro" aria-label="Filtrar por diâmetro" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todos os Diâmetros</option>
             </select>
             <div class="flex gap-4 items-center">
                 <button type="submit" class="text-white font-bold bg-sky-800 hover:bg-sky-900 transition duration-200 rounded-2xl px-8 py-1 drop-shadow-lg whitespace-nowrap">Filtrar</button>
-                <button type="reset" class="text-sky-800 whitespace-nowrap">Limpar filtros</button>
+                <button type="reset" class="text-sky-800 whitespace-nowrap">Limpar Filtros</button>
             </div>
         </form>
+
+        <div id="chips-filtros" class="hidden flex-wrap gap-2" aria-label="Filtros aplicados"></div>
 
         <section class="flex gap-4 items-start">
             <div id="container-tabela"
@@ -44,8 +46,8 @@
                         </tr>
                     </thead>
                     <tbody id="lista-canos" data-api-url="{% url 'api:cano-list' %}"></tbody>
-                    <tbody id="lista-canos" data-api-url="{% url 'api:cano-list' %}"></tbody>
                 </table>
+                <p id="resumo-canos" class="px-3 py-2 text-sm text-gray-600" aria-live="polite"></p>
             </div>
 
             {% include "canos/partials/cano_detail.html" %}
