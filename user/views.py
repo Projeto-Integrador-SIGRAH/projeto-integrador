@@ -54,7 +54,5 @@ class PainelView(PermissionRequiredMixin, AuthenticatedView):
 class AprovacoesView(PermissionRequiredMixin, AuthenticatedView):
     template_name = "user/aprovações.html"
     permission_required = "user.can_access_admin_management"
-
-
 class ResetPasswordView(TemplateView):
     template_name = "user/reset_password.html"
