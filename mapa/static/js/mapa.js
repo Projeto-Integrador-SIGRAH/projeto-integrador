@@ -1,11 +1,16 @@
-import {Map, TileLayer, FeatureGroup, Control, Polyline} from 'leaflet';
+import {Map, TileLayer, Polyline} from 'leaflet';
+import { mensagemDeErro, mostrarFeedback } from './feedback.js';
 
 document.addEventListener('DOMContentLoaded', function() {
     // https://leafletjs.com/reference-2.0.0.html#map
     // https://leafletjs.com/reference-2.0.0.html#map-locate
     const addCanoButton = document.querySelector('#add-cano-button');
     const encanamentoLayerCheckbox = document.querySelector('#encanamento-layer-checkbox');
-    const alertasLayerCheckbox = document.querySelector('#alertas-layer-checkbox');
+
+    const canoModal = document.querySelector('#modal-cano');
+    const closeButtonModal = document.querySelector('#close-button-modal');
+    const form = document.querySelector("#form-cano");
+
     let zoomLevel = 15;
     const deltaCoords = 0.0001;
     let can_create_cano = false;
@@ -21,10 +26,43 @@ document.addEventListener('DOMContentLoaded', function() {
         attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
 
+    const CORES_STATUS_CANO = {
+        MANUTENCAO: '#FFD700',
+        INATIVO: '#9CA3AF',
+    };
+
     let clickedLatLngs = [];
     // https://leafletjs.com/reference-2.0.0.html#polyline
     let polyline_path = null;
     let polyline_coords = [];
+    let polyline_to_create = [];
+
+    const renderCanos = (canos) => {
+        canos.forEach((cano) => {
+            const coords = JSON.parse(cano.coordenadas);
+            const latlngs = coords.map(coord => ({lat: coord[0], lng: coord[1]}));
+            polyline_coords.push(...latlngs);
+            const color = CORES_STATUS_CANO[cano.status] ?? 'blue';
+            const polyline = new Polyline(latlngs, {color: color});
+            polyline.addTo(map);
+        });
+    };
+
+    const getAllCanos = async () => {
+        try {
+            const response = await fetch('/api/canos/');
+            if (!response.ok) {
+                throw new Error('Erro ao buscar os canos.');
+            }
+            const data = await response.json();
+            renderCanos(Array.isArray(data) ? data : data.results);
+        } catch (error) {
+            console.error(error);
+            mostrarFeedback('Não foi possível carregar os canos no mapa.', 'erro');
+        }
+    };
+
+    getAllCanos();
 
     map.on('click', function(e) {
         if (!can_create_cano) {
@@ -37,18 +75,23 @@ document.addEventListener('DOMContentLoaded', function() {
             let delta = (deltaCoords / zoomLevel) * (map.getZoom());
 
             for (let i = 0; i < polyline_coords.length; i++) {
-                if (Math.abs(polyline_coords[i].lat - latlng.lag) < delta && Math.abs(polyline_coords[i].lng - latlng.lng) < delta) {
+                if (Math.abs(polyline_coords[i].lat - latlng.lat) < delta && Math.abs(polyline_coords[i].lng - latlng.lng) < delta) {
                     clickedLatLngs.pop();
                     clickedLatLngs.push(polyline_coords[i]);
                     polyline_path.setLatLngs(clickedLatLngs);
+                    polyline_to_create = [];
+                    polyline_to_create.push(...clickedLatLngs);
                     break;
                 }
             }
 
 
             polyline_coords.push(...clickedLatLngs);
+            polyline_to_create = [];
+            polyline_to_create.push(...clickedLatLngs);
             clickedLatLngs = [];
             polyline_path = null;
+            canoModal.showModal();
             return;
         }
 
@@ -85,7 +128,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 
-    addCanoButton.addEventListener('click', function() {
+    addCanoButton?.addEventListener('click', function() {
         can_create_cano = !can_create_cano;
         if (can_create_cano) {
             addCanoButton.classList.add('bg-red-600');
@@ -106,9 +149,59 @@ document.addEventListener('DOMContentLoaded', function() {
 
     encanamentoLayerCheckbox.addEventListener('change', function() {
         if (this.checked) {
-            map.addLayer(polyline_path);
+            getAllCanos();
         } else {
-            map.layerPointToContainerPoint(polyline_path);
+            polyline_coords = [];
+            map.eachLayer(function(layer) {
+                if (layer instanceof Polyline) {
+                    map.removeLayer(layer);
+                }
+            });
+        }
+    });
+
+    closeButtonModal.addEventListener('click', function() {
+        canoModal.close();
+    });
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        if (!form.reportValidity()) return;
+
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+        const coordinates = JSON.stringify(polyline_to_create.map(coord => [coord.lat, coord.lng]));
+        polyline_to_create = [];
+        payload.coordenadas = coordinates;
+
+        try {
+            const response = await fetch(form.action, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": formData.get("csrfmiddlewaretoken"),
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                polyline_to_create = JSON.parse(coordinates).map(([lat, lng]) => ({lat, lng}));
+                mostrarFeedback(mensagemDeErro(data, 'Não foi possível cadastrar o cano.', form), 'erro');
+                return;
+            }
+
+            form.reset();
+            canoModal.close();
+            mostrarFeedback('Cano cadastrado com sucesso.');
+
+        } catch (error) {
+            console.error("Erro na requisição:", error);
+            polyline_to_create = JSON.parse(coordinates).map(([lat, lng]) => ({lat, lng}));
+            mostrarFeedback('Erro de comunicação com o servidor. Tente novamente.', 'erro');
         }
     });
 });

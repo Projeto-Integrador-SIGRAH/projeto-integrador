@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -9,12 +10,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-ki+w)l9ll!c3yhun^qi^iuoecq_o^%i26+cgi7^qwq)jd&kn$x"
+SECRET_KEY = os.getenv(
+    "SECRET_KEY", "django-insecure-ki+w)l9ll!c3yhun^qi^iuoecq_o^%i26+cgi7^qwq)jd&kn$x"
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DEBUG", "True") == "True"
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "*").split(",")
 
 
 # Application definition
@@ -41,6 +44,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -62,6 +67,9 @@ DJANGO_ICONS = {
         "edit": {"name": "edit", "renderer": "custom-svg", "title": "Editar"},
         "search": {"name": "search", "renderer": "custom-svg", "title": "Pesquisar"},
         "plus": {"name": "plus", "renderer": "custom-svg", "title": "Adicionar"},
+        "close": {"name": "close", "renderer": "custom-svg", "title": "Fechar"},
+        "arrow-left": {"name": "arrow-left", "renderer": "custom-svg", "title": "Voltar"},
+        "trash": {"name": "trash", "renderer": "custom-svg", "title": "Excluir"},
     },
 }
 
@@ -85,11 +93,21 @@ WSGI_APPLICATION = "core.wsgi.application"
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
+# Database
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": os.getenv(
+            "DB_ENGINE",
+            "django.db.backends.sqlite3",
+        ),
+        "NAME": os.getenv(
+            "DB_NAME",
+            str(BASE_DIR / "db.sqlite3"),
+        ),
+        "USER": os.getenv("DB_USER", ""),
+        "PASSWORD": os.getenv("DB_PASSWORD", ""),
+        "HOST": os.getenv("DB_HOST", ""),
+        "PORT": os.getenv("DB_PORT", ""),
     }
 }
 
@@ -133,15 +151,35 @@ STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
 
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 MAILERS = {
     "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        "BACKEND": os.getenv("EMAIL_BACKEND"),
+        "OPTIONS": {
+            "host": os.getenv("EMAIL_HOST"),
+            "port": int(os.getenv("EMAIL_PORT")) if os.getenv("EMAIL_PORT") else None,
+            "use_tls": os.getenv("EMAIL_USE_TLS") == "True",
+            "username": os.getenv("EMAIL_HOST_USER"),
+            "password": os.getenv("EMAIL_HOST_PASSWORD"),
+        },
     },
 }
+
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 
 # Auth
 LOGIN_URL = "user:login"
@@ -156,8 +194,8 @@ AUTH_USER_MODEL = "user.User"
 
 AUTHENTICATION_BACKENDS = [
     # https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.backends.ModelBackend
-    "django.contrib.auth.backends.ModelBackend",
-    # TODO: Add custom authentication backend if needed
+    "core.authentication_backends.ModelBackendWithIsApproved",
+    # "django.contrib.auth.backends.ModelBackend",
 ]
 
 REST_FRAMEWORK = {
@@ -171,6 +209,10 @@ REST_FRAMEWORK = {
         # https://www.django-rest-framework.org/api-guide/permissions/#setting-the-permission-policy
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # https://www.django-rest-framework.org/api-guide/throttling/#scopedratethrottle
+    "DEFAULT_THROTTLE_RATES": {
+        "password_reset_request": "5/hour",
+    },
 }
 
 # https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html
