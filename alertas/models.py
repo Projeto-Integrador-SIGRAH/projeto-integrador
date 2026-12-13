@@ -19,6 +19,7 @@ class Alerta(models.Model):
         BAIXA = "BAIXA", "Baixa"
         MEDIA = "MEDIA", "Média"
         ALTA = "ALTA", "Alta"
+        CRITICA = "CRITICA", "Crítica"
 
     class Tipo(models.TextChoices):
         ENTUPIMENTO = "ENTUPIMENTO", "Entupimento"
@@ -28,6 +29,7 @@ class Alerta(models.Model):
 
     cano = models.ForeignKey(Cano, on_delete=models.PROTECT, related_name="alertas")
     reportado_em = models.DateTimeField(auto_now_add=True)
+    resolvido_em = models.DateTimeField(null=True, blank=True)
     status = models.CharField(
         max_length=15, choices=Status.choices, default=Status.ENVIADO
     )
@@ -63,6 +65,7 @@ class Alerta(models.Model):
             ),
             Case(
                 When(gravidade="ALTA", then=Value(1)),
+                When(gravidade="CRITICA", then=Value(1)),
                 When(gravidade="MEDIA", then=Value(2)),
                 When(gravidade="BAIXA", then=Value(3)),
                 default=Value(4),

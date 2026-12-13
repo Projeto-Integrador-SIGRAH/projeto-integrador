@@ -343,6 +343,10 @@ async function listarCanos() {
 
 listarCanos();
 
+if (new URLSearchParams(window.location.search).get("focus") === "busca") {
+    document.querySelector("#filtro-id")?.focus();
+}
+
 function renderizarCanos(correspondentes, naoCorrespondentes) {
     tabela.replaceChildren();
 

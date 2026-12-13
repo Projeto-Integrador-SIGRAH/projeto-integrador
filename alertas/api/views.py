@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -63,7 +64,8 @@ class AlertaViewSet(GenericModelViewSet):
         cano.save(update_fields=["status"])
 
         alerta.status = Alerta.Status.RESOLVIDO
-        alerta.save(update_fields=["status"])
+        alerta.resolvido_em = timezone.now()
+        alerta.save(update_fields=["status", "resolvido_em"])
 
         return Response(
             {"detail": "Alerta Resolvido com sucesso."},

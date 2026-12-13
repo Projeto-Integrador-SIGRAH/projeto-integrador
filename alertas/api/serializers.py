@@ -28,6 +28,7 @@ class AlertaSerializer(serializers.ModelSerializer):
             "cano",
             "cano_detalhes",
             "reportado_em",
+            "resolvido_em",
             "status",
             "gravidade",
             "titulo",
@@ -41,6 +42,7 @@ class AlertaSerializer(serializers.ModelSerializer):
         read_only_fields = [  # noqa: RUF012
             "id",
             "reportado_em",
+            "resolvido_em",
             "status",
             "user",
             "cano_detalhes",

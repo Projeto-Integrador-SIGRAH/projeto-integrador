@@ -91,6 +91,13 @@ async function listarAlertas() {
         }
 
         alertas = await response.json();
+        const parametros = new URLSearchParams(window.location.search);
+        const status = parametros.get("status");
+        const codigoCano = parametros.get("cano");
+        const id = parametros.get("id");
+        if (status) alertas = alertas.filter((alerta) => alerta.status === status);
+        if (codigoCano) alertas = alertas.filter((alerta) => alerta.cano_detalhes?.codigo === codigoCano);
+        if (id) alertas = alertas.filter((alerta) => String(alerta.id) === id);
 
         renderizarAlertas(alertas);
     } catch (error) {

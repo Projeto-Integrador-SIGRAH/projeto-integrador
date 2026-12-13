@@ -1,73 +1,27 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Painel{% endblock %}
-
 {% block content %}
-    <section class="flex flex-col gap-6 p-6">
-        <header class="flex items-center gap-4">
-            <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">{{ total_canos }}</span>
-                <p class="text-xs text-sky-950">Total de Canos Cadastrados</p>
-            </div>
-            <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">{{ canos_em_operacao }}</span>
-                <p class="text-xs text-sky-950">Canos em Operação</p>
-            </div>
-            <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">{{ canos_em_manutencao }}</span>
-                <p class="text-xs text-sky-950">Canos em Manutenção</p>
-            </div>
-            <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">{{ canos_disponiveis }}</span>
-                <p class="text-xs text-sky-950">Canos Disponíveis</p>
-            </div>
-        </header>
-        <section class="flex flex-col gap-4">
-            <p class="text-sm text-sky-950">Acesso rápido</p>
-            <div class="flex gap-4">
-                <a href="{% url 'mapa:index' %}" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
-                    <span class="font-bold text-sm text-black">Visualizar Mapa</span>
-                    <p class="text-xs text-black">Área e encanamentos cadastrados</p>
-                </a>
-                <a href="{% url 'canos:canos' %}" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
-                    <span class="font-bold text-sm text-black">Visualizar canos</span>
-                    <p class="text-xs text-black">Consultar canos cadastrados</p>
-                </a>
-                <a href="{% url 'alertas:alertas' %}" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
-                    <span class="font-bold text-sm text-black">Visualizar alertas</span>
-                    <p class="text-xs text-black">Consultar alertas registrados</p>
-                </a> 
-            </div>
-        </section>
-        <section class="flex flex-col gap-4 items-start">
-            <p class="text-sm text-sky-950">Últimos canos cadastrados</p>
-            <div class="overflow-hidden rounded-lg border border-gray-200 bg-white w-full">
-                <table class="w-full text-left">
-                    <thead class="border border-gray-200">
-                        <tr class="border border-gray-300">
-                            <th class="px-3 py-2 font-semibold text-gray-600">Código</th>
-                            <th class="px-3 py-2 font-semibold text-gray-600">Material</th>
-                            <th class="px-3 py-2 font-semibold text-gray-600">Diâmetro</th>
-                            <th class="px-3 py-2 font-semibold text-gray-600">Status</th>
-                            <th class="px-3 py-2 font-semibold text-gray-600">Cadastrado em</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for cano in ultimos_canos %}
-                        <tr class="border border-gray-200">
-                            <td class="px-3 py-3 text-sm">{{ cano.codigo }}</td>
-                            <td class="px-3 py-3">{{ cano.material }}</td>
-                            <td class="px-3 py-3 text-sm">{{ cano.diametro }} mm</td>
-                            <td class="px-3 py-3 text-sm">{{ cano.get_status_display }}</td>
-                            <td class="px-3 py-3 text-sm">{{ cano.criado_em|date:"d/m/Y" }}</td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="5" class="px-3 py-3 text-sm">Nenhum cano cadastrado.</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    </section>
+<div class="flex flex-col gap-8 p-4 sm:p-6">
+ <header aria-labelledby="titulo-painel"><h1 id="titulo-painel" class="mb-4 text-2xl font-bold text-sky-950">Painel</h1><div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {% if perms.canos.view_cano %}<a href="{% url 'canos:canos' %}" class="dashboard-card">{% else %}<div class="dashboard-card">{% endif %}<span class="dashboard-number">{{ total_canos|default:0 }}</span><span>Canos cadastrados</span>{% if perms.canos.view_cano %}</a>{% else %}</div>{% endif %}
+  {% if perms.canos.view_cano %}<a href="{% url 'canos:canos' %}?status=EM_OPERACAO" class="dashboard-card">{% else %}<div class="dashboard-card">{% endif %}<span class="dashboard-number">{{ canos_ativos|default:0 }}</span><span>Canos ativos</span>{% if perms.canos.view_cano %}</a>{% else %}</div>{% endif %}
+  {% if perms.user.can_access_admin_management %}<a href="{% url 'user:aprovacoes' %}" class="dashboard-card">{% else %}<div class="dashboard-card">{% endif %}<span class="dashboard-number">{{ aprovacoes_pendentes|default:0 }}</span><span>Aprovações pendentes</span>{% if perms.user.can_access_admin_management %}</a>{% else %}</div>{% endif %}
+  <div class="dashboard-card"><span class="dashboard-number">{{ cidadaos_cadastrados|default:0 }}</span><span>Cidadãos cadastrados</span></div>
+ </div></header>
+ <section aria-labelledby="titulo-acesso"><h2 id="titulo-acesso" class="mb-3 text-lg font-semibold text-sky-950">Acesso rápido</h2><div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <a href="{% url 'mapa:index' %}" class="quick-card">Visualizar mapa<span>Área e encanamentos cadastrados</span></a>
+  {% if perms.canos.view_cano %}<a href="{% url 'canos:canos' %}?focus=busca" class="quick-card">Buscar cano<span>Consultar canos cadastrados</span></a>{% endif %}
+  {% if perms.canos.add_cano %}<a href="{% url 'mapa:index' %}?modo=desenho" class="quick-card">Desenhar cano<span>Cadastrar novo trecho no mapa</span></a>{% endif %}
+  {% if perms.user.can_access_admin_management %}<a href="{% url 'user:aprovacoes' %}" class="quick-card">Aprovações<span>{% if aprovacoes_pendentes %}{{ aprovacoes_pendentes }} aprovação{{ aprovacoes_pendentes|pluralize }} pendente{{ aprovacoes_pendentes|pluralize }}{% else %}Nenhuma aprovação pendente{% endif %}</span></a>{% endif %}
+ </div></section>
+ <section aria-labelledby="titulo-insight" class="rounded-xl border border-sky-100 bg-white p-4 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-3"><h2 id="titulo-insight" class="text-lg font-semibold text-sky-950">Alertas nos últimos 30 dias</h2><a href="{% url 'alertas:alertas' %}?status=ENVIADO" class="text-sm font-semibold text-sky-800 hover:underline">Ver alertas pendentes</a></div><div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div><span class="dashboard-number">{{ alertas_resolvidos }}</span><p class="text-sm text-gray-600">Resolvidos{% if alertas_variacao is not None %} · {% if alertas_variacao >= 0 %}↑{% else %}↓{% endif %} {{ alertas_variacao|floatformat:0 }}%{% endif %}</p></div><div><span class="dashboard-number">{{ alertas_pendentes }}</span><p class="text-sm text-gray-600">Pendentes agora ({{ alertas_criticos_altos }} alta/crítica)</p></div><div><span class="dashboard-number">{{ taxa_resolucao }}%</span><p class="text-sm text-gray-600">Taxa de resolução</p><div class="mt-2 h-2 rounded-full bg-sky-100"><div class="h-2 rounded-full bg-sky-700" style="width:{{ taxa_resolucao }}%"></div></div></div><div><span class="dashboard-number">{{ tempo_medio_resolucao }}</span><p class="text-sm text-gray-600">Tempo médio de resolução</p></div>
+ </div><p class="mt-4 text-sm text-gray-700">{{ insight_alertas }}</p>{% if alerta_pendente_mais_antigo %}<a class="mt-2 inline-block text-sm text-sky-800 hover:underline" href="{% url 'alertas:alertas' %}?id={{ alerta_pendente_mais_antigo.id }}">Alerta pendente mais antigo: há {{ alerta_pendente_mais_antigo.reportado_em|timesince }}</a>{% endif %}</section>
+ <section aria-labelledby="titulo-ultimos"><h2 id="titulo-ultimos" class="mb-3 text-lg font-semibold text-sky-950">Últimos canos cadastrados</h2><div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm"><table class="w-full min-w-[900px] text-left"><caption class="sr-only">Últimos canos cadastrados</caption><thead class="border-b border-gray-200 bg-gray-50 text-sm text-gray-600"><tr><th scope="col" class="px-3 py-3">Código</th><th scope="col" class="px-3 py-3">Material</th><th scope="col" class="px-3 py-3">Diâmetro</th><th scope="col" class="px-3 py-3">Situação</th><th scope="col" class="px-3 py-3">Alertas pendentes</th><th scope="col" class="px-3 py-3">Último alerta</th><th scope="col" class="px-3 py-3">Cadastrado em</th></tr></thead><tbody>
+ {% for cano in ultimos_canos %}<tr class="dashboard-row border-b border-gray-100" tabindex="0" data-href="{% url 'canos:canos' %}?id={{ cano.codigo }}"><td class="px-3 py-3 font-medium"><a class="text-sky-800 hover:underline" href="{% url 'canos:canos' %}?id={{ cano.codigo }}">{{ cano.codigo }}</a></td><td class="px-3 py-3">{{ cano.material }}</td><td class="px-3 py-3">{{ cano.diametro }} mm</td><td class="px-3 py-3"><span class="rounded-full border px-2 py-1 text-xs {% if cano.status == 'EM_OPERACAO' %}border-green-600 bg-green-50 text-green-700{% elif cano.status == 'MANUTENCAO' %}border-amber-600 bg-amber-50 text-amber-700{% else %}border-gray-400 bg-gray-50 text-gray-700{% endif %}">{{ cano.get_status_display }}</span></td><td class="px-3 py-3">{% if cano.alertas_pendentes %}<a href="{% url 'alertas:alertas' %}?cano={{ cano.codigo }}&status=ENVIADO" class="rounded-full border px-2 py-1 text-xs {% if cano.maior_gravidade >= 4 %}border-red-600 bg-red-50 text-red-700{% elif cano.maior_gravidade >= 3 %}border-orange-600 bg-orange-50 text-orange-700{% elif cano.maior_gravidade == 2 %}border-yellow-600 bg-yellow-50 text-yellow-700{% else %}border-sky-600 bg-sky-50 text-sky-700{% endif %}">{{ cano.alertas_pendentes }} pendente{{ cano.alertas_pendentes|pluralize }}</a>{% else %}<span class="text-xs text-green-700">Sem alertas</span>{% endif %}</td><td class="px-3 py-3 text-sm">{% if cano.ultimo_alerta_tipo %}{{ cano.ultimo_alerta_tipo_display }} · há {{ cano.ultimo_alerta_em|timesince }}{% else %}—{% endif %}</td><td class="px-3 py-3 text-sm">{{ cano.criado_em|date:'d/m/Y' }}</td></tr>{% empty %}<tr><td colspan="7" class="px-3 py-6 text-center text-gray-500">Nenhum cano cadastrado.</td></tr>{% endfor %}
+ </tbody></table></div><div class="mt-3 flex justify-between text-sm text-gray-600"><span>Mostrando {{ ultimos_canos|length }} últimos de {{ total_canos_contexto }} canos cadastrados</span><a href="{% url 'canos:canos' %}" class="font-semibold text-sky-800 hover:underline">Ver todos os canos</a></div></section>
+</div>
 {% endblock %}
+{% block extra_head %}<style>.dashboard-card{display:flex;flex-direction:column;gap:.25rem;border-left:4px solid #075985;border-radius:.75rem;background:#fff;padding:1rem;color:#082f49;box-shadow:0 1px 3px #0001;transition:transform .2s,box-shadow .2s}.dashboard-card:hover,.quick-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px #0002}.dashboard-number{font-size:1.75rem;font-weight:700;font-variant-numeric:tabular-nums}.quick-card{display:flex;flex-direction:column;gap:.25rem;border-radius:.75rem;background:#0ea5e9;padding:1rem;font-weight:700;color:#082f49;transition:transform .2s,box-shadow .2s}.quick-card span{font-size:.8rem;font-weight:400}.dashboard-card:focus-visible,.quick-card:focus-visible,.dashboard-row:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}@media(prefers-reduced-motion:reduce){.dashboard-card,.quick-card{transition:none}}</style>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/painel.js' %}"></script>{% endblock %}
