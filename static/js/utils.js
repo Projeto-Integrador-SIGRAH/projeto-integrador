@@ -16,6 +16,17 @@ export function preencherFormulario(dados, formulario) {
     });
 }
 
+export function definirTomConfirmacao(modal, destrutiva) {
+    modal?.querySelectorAll("[data-confirm-tom]").forEach((elemento) => {
+        elemento.classList.toggle("bg-sky-600", !destrutiva);
+        elemento.classList.toggle("bg-red-600", destrutiva);
+        if (elemento.tagName === "BUTTON") {
+            elemento.classList.toggle("hover:bg-sky-700", !destrutiva);
+            elemento.classList.toggle("hover:bg-red-700", destrutiva);
+        }
+    });
+}
+
 export const CORES_STATUS_CANO = {
     DISPONIVEL: ["bg-sky-100", "border-sky-600", "text-sky-700"],
     EM_OPERACAO: ["bg-sky-200", "border-sky-600", "text-sky-800"],

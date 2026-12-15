@@ -259,9 +259,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const redesenharCanos = () => {
         canosLayer.clearLayers();
-        canosRenderizados.forEach(desenharCano);
-        desenharPontas(canosRenderizados);
-        canosRenderizados.forEach(desenharMarcadorDoCano);
+        if (encanamentoLayerCheckbox.checked) {
+            canosRenderizados.forEach(desenharCano);
+            desenharPontas(canosRenderizados);
+            canosRenderizados.forEach(desenharMarcadorDoCano);
+        }
         redesenharAlertas();
     };
 
@@ -415,8 +417,7 @@ document.addEventListener('DOMContentLoaded', function() {
             getAllCanos();
         } else {
             polyline_coords = [];
-            canosRenderizados = [];
-            canosLayer.clearLayers();
+            redesenharCanos();
         }
     });
 

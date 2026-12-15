@@ -64,7 +64,7 @@ class AlertaAPITests(TestCase):
         self.cano = Cano.objects.create(
             codigo="CANO-001",
             coordenadas="[[-5.7900, -38.2000], [-5.7910, -38.2010]]",
-            diametro=100,
+            diametro_mm=100,
             material=self.material,
             equipe_responsavel=self.equipe,
             status=Cano.Status.DISPONIVEL,
@@ -229,6 +229,27 @@ class AlertaAPITests(TestCase):
         alerta.refresh_from_db()
         self.cano.refresh_from_db()
         self.assertEqual(alerta.status, Alerta.Status.RESOLVIDO)
+        self.assertEqual(self.cano.status, Cano.Status.DISPONIVEL)
+
+    def test_resolver_mantem_cano_em_manutencao_com_outro_alerta_em_resolucao(self):
+        alerta = self.create_alerta_db(status=Alerta.Status.EM_RESOLUCAO)
+        outro = self.create_alerta_db(status=Alerta.Status.EM_RESOLUCAO)
+        self.cano.status = Cano.Status.MANUTENCAO
+        self.cano.save()
+        self.authenticate(self.admin)
+
+        response = self.client.post(self.action_url(alerta.pk, "resolver"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        alerta.refresh_from_db()
+        self.cano.refresh_from_db()
+        self.assertEqual(alerta.status, Alerta.Status.RESOLVIDO)
+        self.assertEqual(self.cano.status, Cano.Status.MANUTENCAO)
+
+        response = self.client.post(self.action_url(outro.pk, "resolver"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.cano.refresh_from_db()
         self.assertEqual(self.cano.status, Cano.Status.DISPONIVEL)
 
     def test_cannot_resolver_alerta_not_atendido(self):
@@ -400,7 +421,7 @@ class AlertaAPITests(TestCase):
         cano = Cano.objects.create(
             codigo="CANO-002",
             coordenadas="[[-5.7920, -38.2020], [-5.7930, -38.2030]]",
-            diametro=100,
+            diametro_mm=100,
             material=self.material,
             equipe_responsavel=self.equipe,
             status=Cano.Status.DISPONIVEL,

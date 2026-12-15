@@ -58,12 +58,13 @@ class AlertaViewSet(GenericModelViewSet):
         if alerta.status != Alerta.Status.EM_RESOLUCAO:
             raise ValidationError("Não é possível resolver esse alerta.")
 
-        cano = alerta.cano
-        cano.status = Cano.Status.DISPONIVEL
-        cano.save(update_fields=["status"])
-
         alerta.status = Alerta.Status.RESOLVIDO
         alerta.save(update_fields=["status"])
+
+        cano = alerta.cano
+        if not cano.alertas.filter(status=Alerta.Status.EM_RESOLUCAO).exists():
+            cano.status = Cano.Status.DISPONIVEL
+            cano.save(update_fields=["status"])
 
         return Response(
             {"detail": "Alerta Resolvido com sucesso."},

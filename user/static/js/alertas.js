@@ -4,6 +4,7 @@ import {
     CORES_GRAVIDADE,
     CORES_STATUS_ALERTA,
     criarCelula,
+    definirTomConfirmacao,
     formatarData,
     preencherFormulario,
 } from "./utils.js";
@@ -264,6 +265,7 @@ function abrirConfirmacao(acao) {
     confirmActionModalTitle.textContent = textos.titulo;
     confirmActionModalMessage.textContent = textos.mensagem;
     confirmActionModalButton.textContent = textos.botao;
+    definirTomConfirmacao(confirmActionModal, acao === "excluir");
     confirmActionModal.showModal();
 }
 

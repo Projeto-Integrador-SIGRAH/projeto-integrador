@@ -80,7 +80,7 @@ function renderizarCanos(canos) {
         const colunas = [
             { valor: cano.codigo },
             { valor: cano.material_nome },
-            { valor: `${cano.diametro} mm` },
+            { valor: `${cano.diametro_mm} mm` },
             {
                 valor: cano.status_display,
                 badge: { cores: CORES_STATUS_CANO, codigo: cano.status },

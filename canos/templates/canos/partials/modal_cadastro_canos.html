@@ -55,11 +55,11 @@
                         for="{{ field.id_for_label }}"
                         class="text-sm font-medium text-gray-700"
                     >
-                        {{ form.diametro.label }}
+                        {{ form.diametro_mm.label }}
                     </label>
-                    {{ form.diametro }}
-                    {% if form.diametro.errors %}
-                        <p class="text-sm text-red-600">{{ form.diametro.errors }}</p>
+                    {{ form.diametro_mm }}
+                    {% if form.diametro_mm.errors %}
+                        <p class="text-sm text-red-600">{{ form.diametro_mm.errors }}</p>
                     {% endif %}
                 </div>
                 <div class="flex flex-col gap-1 w-full">

@@ -2,6 +2,7 @@ import { mensagemDeErro, mostrarFeedback } from "./feedback.js";
 import {
     aplicarCorBadge,
     CORES_STATUS_CANO,
+    definirTomConfirmacao,
     formatarData,
     preencherFormulario,
 } from "./utils.js";
@@ -36,6 +37,7 @@ export function criarDetalheCano(container, callbacks = {}) {
     const btnFechar = container.querySelector("#close-button-detalhe-cano");
     const btnEditar = container.querySelector("#btn-editar-cano");
     const btnExcluir = container.querySelector("#btn-excluir-cano");
+    const btnAlertar = container.querySelector("#btnAlertar");
 
     const modalForm = document.querySelector("#modal-cano");
     const form = modalForm?.querySelector("#form-cano");
@@ -64,7 +66,10 @@ export function criarDetalheCano(container, callbacks = {}) {
         form?.querySelector('[name="csrfmiddlewaretoken"]')?.value ?? "";
 
     function preencher(cano) {
-        btnExcluir?.classList.toggle("hidden", cano.status === "INATIVO");
+        const inativo = cano.status === "INATIVO";
+        btnExcluir?.classList.toggle("hidden", inativo);
+        btnAlertar?.classList.toggle("hidden", inativo);
+        btnAlertar?.classList.toggle("flex", !inativo);
 
         container.querySelectorAll("[data-campo]").forEach((elemento) => {
             const campo = elemento.dataset.campo;
@@ -125,9 +130,20 @@ export function criarDetalheCano(container, callbacks = {}) {
         });
     }
 
+    function travarStatus(travar) {
+        const campoStatus = form?.elements.namedItem("status");
+        if (!campoStatus) return;
+
+        campoStatus.disabled = travar;
+        campoStatus.title = travar
+            ? "O status não pode ser alterado enquanto houver um alerta em resolução."
+            : "";
+    }
+
     function restaurarFormulario() {
         if (!form || form.dataset.method !== "PATCH") return;
 
+        travarStatus(false);
         form.reset();
         form.action = formOriginal.action;
         delete form.dataset.method;
@@ -140,6 +156,7 @@ export function criarDetalheCano(container, callbacks = {}) {
 
         form.reset();
         preencherFormulario(canoAtual, form);
+        travarStatus(Boolean(canoAtual.possui_alerta_em_resolucao));
         form.action = `${formOriginal.action}${canoAtual.id}/`;
         form.dataset.method = "PATCH";
         tituloForm.textContent = "Editar Cano";
@@ -220,6 +237,7 @@ export function criarDetalheCano(container, callbacks = {}) {
                 ? "Tem certeza que deseja inativar esse Cano?"
                 : "Tem certeza que deseja excluir esse Cano?";
             confirmacaoBotao.textContent = temAlertas ? "Inativar" : "Excluir";
+            definirTomConfirmacao(confirmacaoModal, true);
             confirmacaoModal.showModal();
         } catch (error) {
             mostrarFeedback(error.message, "erro");

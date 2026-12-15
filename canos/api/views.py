@@ -14,7 +14,10 @@ class CanoViewSet(GenericModelViewSet):
     queryset = Cano.objects.annotate(
         alertas_abertos=Count(
             "alertas", filter=Q(alertas__status=Alerta.Status.ENVIADO)
-        )
+        ),
+        alertas_em_resolucao=Count(
+            "alertas", filter=Q(alertas__status=Alerta.Status.EM_RESOLUCAO)
+        ),
     )
     serializer_class = CanoSerializer
 
