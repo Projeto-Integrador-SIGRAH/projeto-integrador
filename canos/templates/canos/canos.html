@@ -8,26 +8,15 @@
         <h1 class="text-xl font-bold text-sky-950">Canos</h1>
 
         <form id="filtros-canos" class="flex items-center gap-4 text-sm">
-            <label class="sr-only" for="filtro-id">Filtrar por ID</label>
-            <select name="id" id="filtro-id" aria-label="Filtrar por ID" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option value="">Todos os IDs</option>
-            </select>
-            <label class="sr-only" for="filtro-material">Filtrar por material</label>
-            <select name="material" id="filtro-material" aria-label="Filtrar por material" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+            <input type="text" name="codigo" id="filtro-codigo" placeholder="Código" autocomplete="off" class="rounded-lg border border-gray-300 px-2 py-1 w-full">
+            <select name="material" id="filtro-material" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
                 <option value="">Todos os Materiais</option>
             </select>
-            <label class="sr-only" for="filtro-status">Filtrar por status</label>
-            <select name="status" id="filtro-status" aria-label="Filtrar por status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+            <select name="status" id="filtro-status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
                 <option value="">Todos os Status</option>
             </select>
-            <label class="sr-only" for="filtro-diametro">Filtrar por diâmetro</label>
-            <select name="diametro" id="filtro-diametro" aria-label="Filtrar por diâmetro" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option value="">Todos os Diâmetros</option>
-            </select>
-            <div class="flex gap-4 items-center">
-                <button type="submit" class="text-white font-bold bg-sky-800 hover:bg-sky-900 transition duration-200 rounded-2xl px-8 py-1 drop-shadow-lg w-full">Filtrar</button>
-                <a id="limpar-filtros-canos" href="#" class="flex text-sky-800 whitespace-nowrap">Limpar Filtros</a>
-            </div>
+            <input type="text" inputmode="numeric" name="diametro" id="filtro-diametro" placeholder="Diâmetro (mm)" autocomplete="off" class="rounded-lg border border-gray-300 px-2 py-1 w-full">
+            <a id="limpar-filtros-canos" href="#" class="flex text-sky-800 whitespace-nowrap">Limpar Filtros</a>
         </form>
 
         <div id="chips-filtros-canos" class="hidden flex gap-4 text-sm" aria-label="Filtros ativos"></div>
@@ -52,7 +41,7 @@
 
                     </tbody>
                 </table>
-                <p id="resumo-filtros-canos" class="px-3 py-2 text-sm text-gray-600" aria-live="polite"></p>
+                <p id="resumo-filtros-canos" class="hidden px-3 py-2 text-sm text-gray-600" aria-live="polite"></p>
             </div>
 
             {% include "canos/partials/cano_detail.html" %}

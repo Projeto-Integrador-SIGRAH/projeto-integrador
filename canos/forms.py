@@ -16,7 +16,7 @@ class CanoForm(ModelForm):
         model = Cano
         fields = [  # noqa: RUF012
             "codigo",
-            "diametro",
+            "diametro_mm",
             "tipo",
             "material",
             "status",
@@ -26,7 +26,7 @@ class CanoForm(ModelForm):
         ]
         labels = {  # noqa: RUF012
             "codigo": "Código",
-            "diametro": "Diâmetro (mm)",
+            "diametro_mm": "Diâmetro (mm)",
             "tipo": "Tipo",
             "material": "Material",
             "status": "Status",
@@ -38,7 +38,7 @@ class CanoForm(ModelForm):
             "codigo": forms.TextInput(
                 attrs={"placeholder": "Ex.: A-0002", "class": INPUT_CLASS}
             ),
-            "diametro": forms.NumberInput(
+            "diametro_mm": forms.NumberInput(
                 attrs={"placeholder": "Informe o diâmetro", "class": INPUT_CLASS}
             ),
             "tipo": forms.Select(attrs={"class": INPUT_CLASS, "label": "Tipo do cano"}),

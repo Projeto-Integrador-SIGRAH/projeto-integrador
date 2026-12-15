@@ -93,7 +93,7 @@ def desenhar_trecho(page, inicio, fim):
 def preencher_cano(page, codigo, equipe):
     form = page.locator("#form-cano")
     form.locator('[name="codigo"]').fill(codigo)
-    form.locator('[name="diametro"]').fill("75")
+    form.locator('[name="diametro_mm"]').fill("75")
     form.locator('[name="material"]').select_option(index=1)
     form.locator('[name="equipe_responsavel"]').select_option(str(equipe.pk))
     form.locator('[name="data_instalacao"]').fill("2026-02-10")

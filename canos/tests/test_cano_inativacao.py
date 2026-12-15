@@ -51,7 +51,7 @@ class CanoInativacaoTests(TestCase):
         self.cano = Cano.objects.create(
             codigo="CANO-001",
             coordenadas="[[-5.7900, -38.2000], [-5.7910, -38.2010]]",
-            diametro=100,
+            diametro_mm=100,
             material=self.material,
             equipe_responsavel=self.equipe,
             status=Cano.Status.DISPONIVEL,
@@ -127,7 +127,7 @@ class CanoInativacaoTests(TestCase):
         outro_cano = Cano.objects.create(
             codigo="CANO-002",
             coordenadas="[[-5.7920, -38.2020], [-5.7930, -38.2030]]",
-            diametro=100,
+            diametro_mm=100,
             material=self.material,
             equipe_responsavel=self.equipe,
             data_instalacao=timezone.now().date(),
@@ -159,7 +159,11 @@ class CanoInativacaoTests(TestCase):
     # --- Mudança de status pela edição ---
 
     def test_patch_status_inativo_cancela_os_alertas_abertos(self):
-        alertas = self.create_alertas_em_todos_os_status()
+        alertas = {
+            status_alerta: self.create_alerta(status_alerta)
+            for status_alerta in Alerta.Status.values
+            if status_alerta != Alerta.Status.EM_RESOLUCAO
+        }
         self.client.force_authenticate(self.admin)
 
         response = self.client.patch(
@@ -168,6 +172,42 @@ class CanoInativacaoTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assert_alertas_cancelados(alertas)
+
+    def test_nao_altera_status_com_alerta_em_resolucao(self):
+        alerta = self.create_alerta(Alerta.Status.EM_RESOLUCAO)
+        self.cano.status = Cano.Status.MANUTENCAO
+        self.cano.save()
+        self.client.force_authenticate(self.admin)
+
+        for novo_status in (Cano.Status.DISPONIVEL, Cano.Status.INATIVO):
+            with self.subTest(novo_status=novo_status):
+                response = self.client.patch(
+                    self.detail_url(), {"status": novo_status}, format="json"
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("status", response.data)
+
+        self.cano.refresh_from_db()
+        alerta.refresh_from_db()
+        self.assertEqual(self.cano.status, Cano.Status.MANUTENCAO)
+        self.assertEqual(alerta.status, Alerta.Status.EM_RESOLUCAO)
+
+    def test_edita_outros_campos_com_alerta_em_resolucao(self):
+        self.create_alerta(Alerta.Status.EM_RESOLUCAO)
+        self.cano.status = Cano.Status.MANUTENCAO
+        self.cano.save()
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.patch(
+            self.detail_url(),
+            {"status": Cano.Status.MANUTENCAO, "diametro_mm": 150},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["possui_alerta_em_resolucao"])
+        self.cano.refresh_from_db()
+        self.assertEqual(self.cano.diametro_mm, 150)
 
     def test_patch_para_outro_status_nao_cancela_alertas(self):
         alerta = self.create_alerta()

@@ -60,7 +60,7 @@ class CustomSvgRenderer(IconRenderer):
             ),
             "viewBox": "0 0 24 24",
             "stroke-width": "2.5",
-        }
+        },
     }
 
     def get_tag(self):

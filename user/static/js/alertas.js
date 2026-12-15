@@ -4,9 +4,12 @@ import {
     CORES_GRAVIDADE,
     CORES_STATUS_ALERTA,
     criarCelula,
+    definirTomConfirmacao,
+    definirTomConfirmacao,
     formatarData,
     preencherFormulario,
 } from "./utils.js";
+import { criarFiltros } from "./filtros.js";
 
 const tabelaAlertas = document.querySelector("#lista-alertas");
 const containerAlertas = document.querySelector("#container-tabela");
@@ -36,6 +39,58 @@ const podeEditarAlertas =
 let alertas = [];
 let alertaSelecionado = null;
 let modoEdit = false;
+
+const formFiltrosAlertas = document.querySelector("#filtros-alertas");
+const filtrosAlertas = formFiltrosAlertas && criarFiltros({
+    form: formFiltrosAlertas,
+    chips: document.querySelector("#chips-filtros-alertas"),
+    resumo: document.querySelector("#resumo-filtros-alertas"),
+    limpar: document.querySelector("#limpar-filtros-alertas"),
+    nomeItem: { singular: "alerta", plural: "alertas" },
+    filtros: [
+        {
+            chave: "codigo",
+            rotulo: "Código",
+            campo: document.querySelector("#filtro-alerta-codigo"),
+            valor: (alerta) => alerta.cano_detalhes?.codigo,
+        },
+        {
+            chave: "status",
+            rotulo: "Status",
+            campo: document.querySelector("#filtro-alerta-status"),
+            valor: (alerta) => alerta.status,
+            texto: (alerta) => alerta.status_display,
+        },
+        {
+            chave: "gravidade",
+            rotulo: "Gravidade",
+            campo: document.querySelector("#filtro-alerta-gravidade"),
+            valor: (alerta) => alerta.gravidade,
+            texto: (alerta) => alerta.gravidade_display,
+        },
+        {
+            chave: "tipo",
+            rotulo: "Tipo",
+            campo: document.querySelector("#filtro-alerta-tipo"),
+            valor: (alerta) => alerta.tipo,
+            texto: (alerta) => alerta.tipo_display,
+        },
+    ],
+    aoFiltrar: (filtrados, { filtrando }) => {
+        renderizarAlertas(filtrados, filtrando);
+
+        if (!alertaSelecionado) return;
+
+        const continuaVisivel = filtrados.some((alerta) => alerta.id === alertaSelecionado.id);
+        if (continuaVisivel) {
+            tabelaAlertas
+                ?.querySelector(`[data-alerta-id="${alertaSelecionado.id}"]`)
+                ?.classList.add("bg-yellow-400", "linha-selecionada");
+        } else {
+            fecharDetalheAlerta();
+        }
+    },
+});
 
 btnAlertar?.addEventListener("click", (event) => {
     event.preventDefault();
@@ -90,16 +145,14 @@ async function listarAlertas() {
             throw new Error("Erro ao buscar os alertas.");
         }
 
-        alertas = await response.json();
-        const parametros = new URLSearchParams(window.location.search);
-        const status = parametros.get("status");
-        const codigoCano = parametros.get("cano");
-        const id = parametros.get("id");
-        if (status) alertas = alertas.filter((alerta) => alerta.status === status);
-        if (codigoCano) alertas = alertas.filter((alerta) => alerta.cano_detalhes?.codigo === codigoCano);
-        if (id) alertas = alertas.filter((alerta) => String(alerta.id) === id);
+        const data = await response.json();
+        alertas = Array.isArray(data) ? data : data.results ?? [];
 
-        renderizarAlertas(alertas);
+        if (filtrosAlertas) {
+            filtrosAlertas.definirItens(alertas);
+        } else {
+            renderizarAlertas(alertas);
+        }
     } catch (error) {
         console.error(error);
         mostrarFeedback("Não foi possível carregar os alertas.", "erro");
@@ -109,10 +162,23 @@ async function listarAlertas() {
 listarAlertas();
 
 
-function renderizarAlertas(alertas) {
+function renderizarAlertas(alertas, filtrando = false) {
     if (!tabelaAlertas) return;
 
     tabelaAlertas.innerHTML = "";
+
+    if (alertas.length === 0) {
+        const linhaVazia = document.createElement("tr");
+        const celulaVazia = document.createElement("td");
+        celulaVazia.className = "px-3 py-3 text-sm text-gray-500";
+        celulaVazia.colSpan = 5;
+        celulaVazia.textContent = filtrando
+            ? "Nenhum alerta encontrado com esses filtros."
+            : "Nenhum alerta cadastrado.";
+        linhaVazia.appendChild(celulaVazia);
+        tabelaAlertas.appendChild(linhaVazia);
+        return;
+    }
 
     alertas.forEach((alerta) => {
         const linha = document.createElement("tr");
@@ -224,7 +290,9 @@ tabelaAlertas?.addEventListener("click", (event) => {
     painelAlertas.classList.add("flex");
 });
 
-btnFCloseAlertaDetalhe?.addEventListener("click", (event) => {
+btnFCloseAlertaDetalhe?.addEventListener("click", fecharDetalheAlerta);
+
+function fecharDetalheAlerta() {
     painelAlertas.classList.remove("flex");
     painelAlertas.classList.add("hidden");
 
@@ -240,22 +308,88 @@ btnFCloseAlertaDetalhe?.addEventListener("click", (event) => {
 
     alertaSelecionado = null;
     btnExcluirAlerta?.classList.add("hidden");
+}
 
+const ACOES_CONFIRMACAO = {
+    excluir: {
+        titulo: "Excluir Alerta",
+        mensagem: "Tem certeza que deseja excluir esse Alerta?",
+        botao: "Excluir",
+    },
+    atender: {
+        titulo: "Atender Alerta",
+        mensagem: "Tem certeza que deseja atender esse Alerta? O status passará para Em resolução.",
+        botao: "Atender",
+    },
+    resolver: {
+        titulo: "Finalizar Alerta",
+        mensagem: "Tem certeza que deseja finalizar esse Alerta? O status passará para Resolvido.",
+        botao: "Finalizar",
+    },
+};
+
+let acaoConfirmacao = null;
+
+function abrirConfirmacao(acao) {
+    const textos = ACOES_CONFIRMACAO[acao];
+    if (!textos || !confirmActionModal) return;
+
+    acaoConfirmacao = acao;
+    confirmActionModalTitle.textContent = textos.titulo;
+    confirmActionModalMessage.textContent = textos.mensagem;
+    confirmActionModalButton.textContent = textos.botao;
+    definirTomConfirmacao(confirmActionModal, acao === "excluir");
+    confirmActionModal.showModal();
+}
+
+confirmActionModal?.addEventListener("close", () => {
+    acaoConfirmacao = null;
 });
 
-btnExcluirAlerta?.addEventListener("click", async () => {
+btnExcluirAlerta?.addEventListener("click", () => {
     if (!alertaPodeSerExcluido(alertaSelecionado)) return;
 
-    confirmActionModalTitle.textContent = "Excluir Alerta";
-    confirmActionModalMessage.textContent = "Tem certeza que deseja excluir esse Alerta?";
-    confirmActionModalButton.textContent = "Excluir";
-    confirmActionModal?.showModal();
+    abrirConfirmacao("excluir");
+    abrirConfirmacao("excluir");
 });
 
 confirmActionModalButton?.addEventListener("click", async () => {
-    if (!alertaPodeSerExcluido(alertaSelecionado)) return;
+    const acao = acaoConfirmacao;
+
+    if (!acao || !alertaSelecionado) return;
+    const acao = acaoConfirmacao;
+
+    if (!acao || !alertaSelecionado) return;
 
     confirmActionModalButton.disabled = true;
+
+    try {
+        if (acao === "excluir") {
+            await excluirAlertaSelecionado();
+        } else {
+            await alterarStatusAlertaSelecionado(acao);
+        }
+    } finally {
+        confirmActionModalButton.disabled = false;
+    }
+});
+
+async function excluirAlertaSelecionado() {
+    if (!alertaPodeSerExcluido(alertaSelecionado)) return;
+
+    try {
+        if (acao === "excluir") {
+            await excluirAlertaSelecionado();
+        } else {
+            await alterarStatusAlertaSelecionado(acao);
+        }
+    } finally {
+        confirmActionModalButton.disabled = false;
+    }
+});
+
+async function excluirAlertaSelecionado() {
+    if (!alertaPodeSerExcluido(alertaSelecionado)) return;
 
     try {
         const response = await fetch(
@@ -285,10 +419,98 @@ confirmActionModalButton?.addEventListener("click", async () => {
         await listarAlertas();
     } catch (error) {
         mostrarFeedback(error.message, "erro");
-    } finally {
-        confirmActionModalButton.disabled = false;
     }
-});
+}
+
+async function alterarStatusAlertaSelecionado(acao) {
+    if (!formAtenderResolverAlerta) return;
+
+    const alertaId = alertaSelecionado.id;
+    const mensagens = {
+        atender: { sucesso: "Alerta atendido com sucesso.", erro: "Não foi possível atender o alerta." },
+        resolver: { sucesso: "Alerta finalizado com sucesso.", erro: "Não foi possível finalizar o alerta." },
+    }[acao];
+
+    try {
+        const response = await fetch(
+            `${formAtenderResolverAlerta.action}${alertaId}/${acao}/`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": formAtenderResolverAlerta.querySelector('[name="csrfmiddlewaretoken"]').value,
+                },
+            }
+        );
+        const data = await response.json().catch(() => null);
+
+        confirmActionModal.close();
+
+        if (!response.ok) {
+            mostrarFeedback(mensagemDeErro(data, mensagens.erro), "erro");
+            return;
+        }
+
+        mostrarFeedback(mensagens.sucesso);
+
+        await listarAlertas();
+
+        tabelaAlertas
+            ?.querySelector(`[data-alerta-id="${alertaId}"]`)
+            ?.click();
+    } catch (error) {
+        console.error("Erro na requisição:", error);
+        confirmActionModal.close();
+        mostrarFeedback("Erro de comunicação com o servidor. Tente novamente.", "erro");
+    }
+}
+    }
+}
+
+async function alterarStatusAlertaSelecionado(acao) {
+    if (!formAtenderResolverAlerta) return;
+
+    const alertaId = alertaSelecionado.id;
+    const mensagens = {
+        atender: { sucesso: "Alerta atendido com sucesso.", erro: "Não foi possível atender o alerta." },
+        resolver: { sucesso: "Alerta finalizado com sucesso.", erro: "Não foi possível finalizar o alerta." },
+    }[acao];
+
+    try {
+        const response = await fetch(
+            `${formAtenderResolverAlerta.action}${alertaId}/${acao}/`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": formAtenderResolverAlerta.querySelector('[name="csrfmiddlewaretoken"]').value,
+                },
+            }
+        );
+        const data = await response.json().catch(() => null);
+
+        confirmActionModal.close();
+
+        if (!response.ok) {
+            mostrarFeedback(mensagemDeErro(data, mensagens.erro), "erro");
+            return;
+        }
+
+        mostrarFeedback(mensagens.sucesso);
+
+        await listarAlertas();
+
+        tabelaAlertas
+            ?.querySelector(`[data-alerta-id="${alertaId}"]`)
+            ?.click();
+    } catch (error) {
+        console.error("Erro na requisição:", error);
+        confirmActionModal.close();
+        mostrarFeedback("Erro de comunicação com o servidor. Tente novamente.", "erro");
+    }
+}
 
 function alertaPertenceAoUsuario(alerta) {
     const idAutor =
@@ -340,6 +562,8 @@ formAlerta?.addEventListener("submit", async (event) => {
         const alertaIdAtualizado = modoEdit ? alertaSelecionado?.id : null;
 
         mostrarFeedback(modoEdit ? "Alerta atualizado com sucesso." : "Alerta criado com sucesso.");
+        document.dispatchEvent(new CustomEvent("alerta-salvo", { detail: data }));
+        document.dispatchEvent(new CustomEvent("alerta-salvo", { detail: data }));
         modalAlerta.close();
         formAlerta.reset();
 
@@ -358,37 +582,14 @@ formAlerta?.addEventListener("submit", async (event) => {
     }
 });
 
-formAtenderResolverAlerta?.addEventListener("submit", async (event) => {
+formAtenderResolverAlerta?.addEventListener("submit", (event) => {
+formAtenderResolverAlerta?.addEventListener("submit", (event) => {
     event.preventDefault();
 
     if (!alertaSelecionado) return;
 
-    const path = alertaSelecionado.status === "EM_RESOLUCAO" ? "resolver" : "atender";
-
-    try {
-        const response = await fetch(
-            `${formAtenderResolverAlerta.action}${alertaSelecionado.id}/${path}/`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                    "X-CSRFToken": formAtenderResolverAlerta.querySelector('[name="csrfmiddlewaretoken"]').value,
-                },
-            }
-        );
-        const data = await response.json().catch(() => null);
-
-        if (!response.ok) {
-            mostrarFeedback(mensagemDeErro(data, "Não foi possível atualizar o alerta."), "erro");
-            return;
-        }
-
-        window.location.reload();
-    } catch (error) {
-        console.error("Erro na requisição:", error);
-        mostrarFeedback("Erro de comunicação com o servidor. Tente novamente.", "erro");
-    }
+    abrirConfirmacao(alertaSelecionado.status === "EM_RESOLUCAO" ? "resolver" : "atender");
+    abrirConfirmacao(alertaSelecionado.status === "EM_RESOLUCAO" ? "resolver" : "atender");
 });
 
 function atualizarBotaoAtenderResolver(alerta) {
