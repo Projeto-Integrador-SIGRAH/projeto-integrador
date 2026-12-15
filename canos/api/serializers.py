@@ -11,6 +11,8 @@ class CanoSerializer(serializers.ModelSerializer):
 
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
+    alertas_abertos = serializers.SerializerMethodField()
+    possui_alerta_em_resolucao = serializers.SerializerMethodField()
 
     class Meta:
         model = Cano
@@ -18,7 +20,7 @@ class CanoSerializer(serializers.ModelSerializer):
             "id",
             "codigo",
             "coordenadas",
-            "diametro",
+            "diametro_mm",
             "tipo",
             "material",
             "material_nome",
@@ -32,6 +34,8 @@ class CanoSerializer(serializers.ModelSerializer):
             "user",
             "status_display",
             "tipo_display",
+            "alertas_abertos",
+            "possui_alerta_em_resolucao",
         ]
         read_only_fields = [  # noqa: RUF012
             "id",
@@ -40,6 +44,31 @@ class CanoSerializer(serializers.ModelSerializer):
             "user",
         ]
         # https://www.django-rest-framework.org/api-guide/serializers/#specifying-fields-explicitly
+
+    def get_alertas_abertos(self, obj):
+        anotado = getattr(obj, "alertas_abertos", None)
+        if anotado is not None:
+            return anotado
+        Alerta = obj.alertas.model
+        return obj.alertas.filter(status=Alerta.Status.ENVIADO).count()
+
+    def get_possui_alerta_em_resolucao(self, obj):
+        anotado = getattr(obj, "alertas_em_resolucao", None)
+        if anotado is not None:
+            return anotado > 0
+        Alerta = obj.alertas.model
+        return obj.alertas.filter(status=Alerta.Status.EM_RESOLUCAO).exists()
+
+    def validate_status(self, value):
+        if self.instance is None or value == self.instance.status:
+            return value
+        Alerta = self.instance.alertas.model
+        if self.instance.alertas.filter(status=Alerta.Status.EM_RESOLUCAO).exists():
+            raise serializers.ValidationError(
+                "Não é possível alterar o status do cano enquanto houver "
+                "um alerta em resolução para ele."
+            )
+        return value
 
     def validate_codigo(self, value):
         canos = Cano.objects.filter(codigo__iexact=value)

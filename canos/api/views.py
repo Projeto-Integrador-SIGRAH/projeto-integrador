@@ -1,6 +1,8 @@
+from django.db.models import Count, Q
 from rest_framework import status
 from rest_framework.response import Response
 
+from alertas.models import Alerta
 from api.views import GenericModelViewSet
 from canos.models import Cano
 
@@ -9,7 +11,14 @@ from .serializers import CanoSerializer
 
 class CanoViewSet(GenericModelViewSet):
     # https://www.django-rest-framework.org/api-guide/viewsets/#modelviewset
-    queryset = Cano.objects.all()
+    queryset = Cano.objects.annotate(
+        alertas_abertos=Count(
+            "alertas", filter=Q(alertas__status=Alerta.Status.ENVIADO)
+        ),
+        alertas_em_resolucao=Count(
+            "alertas", filter=Q(alertas__status=Alerta.Status.EM_RESOLUCAO)
+        ),
+    )
     serializer_class = CanoSerializer
 
     def perform_create(self, serializer):

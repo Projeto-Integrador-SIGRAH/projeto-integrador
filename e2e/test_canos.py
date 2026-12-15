@@ -77,11 +77,9 @@ def test_aceita_resposta_paginada(logar, admin, criar_cano, url):
     expect(page.locator(f'#lista-canos tr[data-cano-id="{cano.id}"]')).to_be_visible()
 
 
-def test_filtros_priorizam_resultados_e_persistem_na_url(
-    logar, admin, criar_cano, url
-):
-    correspondente = criar_cano(codigo="A-1042", diametro=150)
-    outro = criar_cano(codigo="B-1043", diametro=100)
+def test_filtros_priorizam_resultados_e_persistem_na_url(logar, admin, criar_cano, url):
+    correspondente = criar_cano(codigo="A-1042", diametro_mm=150)
+    outro = criar_cano(codigo="B-1043", diametro_mm=100)
     page = abrir_canos(logar, admin, url)
 
     filtro_id = page.locator("#filtro-id")
@@ -115,16 +113,20 @@ def test_filtros_priorizam_resultados_e_persistem_na_url(
     page.get_by_role("button", name="Remover filtro Diâmetro: 100 mm").click()
     expect(linhas.nth(0)).to_have_attribute("data-cano-id", str(correspondente.id))
     expect(linhas.nth(1)).to_have_attribute("data-cano-id", str(outro.id))
-    expect(page.locator('#painel-detalhe [data-campo="diametro"]')).to_have_text("100")
+    expect(page.locator('#painel-detalhe [data-campo="diametro_mm"]')).to_have_text(
+        "100"
+    )
     assert page.evaluate("new URLSearchParams(location.search).get('id')") == "A-1042"
-    assert page.evaluate("new URLSearchParams(location.search).has('diametro')") is False
+    assert (
+        page.evaluate("new URLSearchParams(location.search).has('diametro')") is False
+    )
 
     page.reload()
     expect(filtro_id).to_have_value("A-1042")
     expect(resumo).to_contain_text("Mostrando 1 de 2 canos com os filtros aplicados")
-    expect(
-        page.locator("#lista-canos .linha-selecionada")
-    ).to_have_attribute("data-cano-id", str(correspondente.id))
+    expect(page.locator("#lista-canos .linha-selecionada")).to_have_attribute(
+        "data-cano-id", str(correspondente.id)
+    )
 
     page.locator("#limpar-filtros-canos").click()
     expect(filtro_id).to_have_value("")
@@ -236,36 +238,38 @@ def test_admin_nao_ve_botao_de_alertar(logar, admin, criar_cano, url):
 # Edição
 # --------------------------------------------------------------------------- #
 def test_editar_cano_com_sucesso(logar, admin, criar_cano, url):
-    cano = criar_cano(diametro=100)
+    cano = criar_cano(diametro_mm=100)
     page = abrir_canos(logar, admin, url)
     selecionar(page, cano)
 
     page.locator("#btn-editar-cano").click()
     expect(page.locator("#titulo-modal")).to_have_text("Editar Cano")
     expect(page.locator('#form-cano [name="codigo"]')).to_have_value(cano.codigo)
-    page.locator('#form-cano [name="diametro"]').fill("150")
+    page.locator('#form-cano [name="diametro_mm"]').fill("150")
     page.locator("#submit-button").click()
 
     expect(toasts(page)).to_have_text(["Cano salvo com sucesso.×"])
     expect(page.locator("#modal-cano")).not_to_have_attribute("open", "")
     # A linha editada volta selecionada, com o painel atualizado.
-    expect(page.locator('#painel-detalhe [data-campo="diametro"]')).to_have_text("150")
+    expect(page.locator('#painel-detalhe [data-campo="diametro_mm"]')).to_have_text(
+        "150"
+    )
     cano.refresh_from_db()
-    assert cano.diametro == 150
+    assert cano.diametro_mm == 150
 
 
 def test_editar_duas_vezes_nao_acumula_id_na_url(logar, admin, criar_cano, url):
     cano = criar_cano()
     page = abrir_canos(logar, admin, url)
     selecionar(page, cano)
-    for diametro in ("110", "120"):
+    for diametro_mm in ("110", "120"):
         page.locator("#btn-editar-cano").click()
-        page.locator('#form-cano [name="diametro"]').fill(diametro)
+        page.locator('#form-cano [name="diametro_mm"]').fill(diametro_mm)
         with page.expect_response(re.compile(rf"/api/canos/{cano.id}/$")) as resposta:
             page.locator("#submit-button").click()
         assert resposta.value.ok
     cano.refresh_from_db()
-    assert cano.diametro == 120
+    assert cano.diametro_mm == 120
 
 
 def test_erro_de_validacao_na_edicao_aparece_com_o_rotulo(
@@ -276,7 +280,7 @@ def test_erro_de_validacao_na_edicao_aparece_com_o_rotulo(
     selecionar(page, cano)
 
     page.locator("#btn-editar-cano").click()
-    campo = page.locator('#form-cano [name="diametro"]')
+    campo = page.locator('#form-cano [name="diametro_mm"]')
     campo.evaluate("el => el.removeAttribute('min')")
     campo.fill("-1")
     page.locator("#submit-button").click()

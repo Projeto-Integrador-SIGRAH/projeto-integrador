@@ -16,6 +16,17 @@ export function preencherFormulario(dados, formulario) {
     });
 }
 
+export function definirTomConfirmacao(modal, destrutiva) {
+    modal?.querySelectorAll("[data-confirm-tom]").forEach((elemento) => {
+        elemento.classList.toggle("bg-sky-600", !destrutiva);
+        elemento.classList.toggle("bg-red-600", destrutiva);
+        if (elemento.tagName === "BUTTON") {
+            elemento.classList.toggle("hover:bg-sky-700", !destrutiva);
+            elemento.classList.toggle("hover:bg-red-700", destrutiva);
+        }
+    });
+}
+
 export const CORES_STATUS_CANO = {
     DISPONIVEL: ["bg-sky-100", "border-sky-600", "text-sky-700"],
     EM_OPERACAO: ["bg-sky-200", "border-sky-600", "text-sky-800"],
@@ -32,8 +43,8 @@ export const CORES_STATUS_ALERTA = {
 
 export const CORES_GRAVIDADE = {
     ALTA: ["bg-red-50", "border-red-600", "text-red-600"],
-    MEDIA: ["bg-yellow-50", "border-yellow-600", "text-yellow-700"],
-    BAIXA: ["bg-gray-200", "border-gray-500", "text-gray-700"],
+    MEDIA: ["bg-orange-50", "border-orange-500", "text-orange-700"],
+    BAIXA: ["bg-yellow-50", "border-yellow-600", "text-yellow-700"],
 };
 
 const CORES_PADRAO = ["bg-gray-100", "border-gray-400", "text-gray-600"];
