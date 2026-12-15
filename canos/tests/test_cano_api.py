@@ -100,7 +100,7 @@ class CanoAPITests(TestCase):
         data = {
             "codigo": "CANO-001",
             "coordenadas": "[[-5.7900, -38.2000], [-5.7910, -38.2010]]",
-            "diametro": 100,
+            "diametro_mm": 100,
             "tipo": Cano.Tipo.AGUA,
             "material": self.material.pk,
             "status": Cano.Status.DISPONIVEL,

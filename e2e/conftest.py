@@ -260,7 +260,7 @@ def criar_cano(admin, material, equipe):
             "coordenadas": json.dumps(
                 [[-6.11 + n * 0.001, -38.2], [-6.11 + n * 0.001, -38.199]]
             ),
-            "diametro": 100,
+            "diametro_mm": 100,
             "material": material,
             "equipe_responsavel": equipe,
             "data_instalacao": date(2026, 1, 1),

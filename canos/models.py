@@ -34,7 +34,7 @@ class Cano(models.Model):
 
     codigo = models.CharField(max_length=10, unique=True)
     coordenadas = models.TextField()
-    diametro = models.PositiveIntegerField()
+    diametro_mm = models.PositiveIntegerField()
     tipo = models.CharField(max_length=10, choices=Tipo, default=Tipo.AGUA)
     material = models.ForeignKey(Material, on_delete=models.DO_NOTHING)
     status = models.CharField(max_length=15, choices=Status, default=Status.DISPONIVEL)
