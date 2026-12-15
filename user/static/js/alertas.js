@@ -5,6 +5,7 @@ import {
     CORES_STATUS_ALERTA,
     criarCelula,
     definirTomConfirmacao,
+    definirTomConfirmacao,
     formatarData,
     preencherFormulario,
 } from "./utils.js";
@@ -349,14 +350,32 @@ btnExcluirAlerta?.addEventListener("click", () => {
     if (!alertaPodeSerExcluido(alertaSelecionado)) return;
 
     abrirConfirmacao("excluir");
+    abrirConfirmacao("excluir");
 });
 
 confirmActionModalButton?.addEventListener("click", async () => {
     const acao = acaoConfirmacao;
 
     if (!acao || !alertaSelecionado) return;
+    const acao = acaoConfirmacao;
+
+    if (!acao || !alertaSelecionado) return;
 
     confirmActionModalButton.disabled = true;
+
+    try {
+        if (acao === "excluir") {
+            await excluirAlertaSelecionado();
+        } else {
+            await alterarStatusAlertaSelecionado(acao);
+        }
+    } finally {
+        confirmActionModalButton.disabled = false;
+    }
+});
+
+async function excluirAlertaSelecionado() {
+    if (!alertaPodeSerExcluido(alertaSelecionado)) return;
 
     try {
         if (acao === "excluir") {
@@ -400,6 +419,52 @@ async function excluirAlertaSelecionado() {
         await listarAlertas();
     } catch (error) {
         mostrarFeedback(error.message, "erro");
+    }
+}
+
+async function alterarStatusAlertaSelecionado(acao) {
+    if (!formAtenderResolverAlerta) return;
+
+    const alertaId = alertaSelecionado.id;
+    const mensagens = {
+        atender: { sucesso: "Alerta atendido com sucesso.", erro: "Não foi possível atender o alerta." },
+        resolver: { sucesso: "Alerta finalizado com sucesso.", erro: "Não foi possível finalizar o alerta." },
+    }[acao];
+
+    try {
+        const response = await fetch(
+            `${formAtenderResolverAlerta.action}${alertaId}/${acao}/`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": formAtenderResolverAlerta.querySelector('[name="csrfmiddlewaretoken"]').value,
+                },
+            }
+        );
+        const data = await response.json().catch(() => null);
+
+        confirmActionModal.close();
+
+        if (!response.ok) {
+            mostrarFeedback(mensagemDeErro(data, mensagens.erro), "erro");
+            return;
+        }
+
+        mostrarFeedback(mensagens.sucesso);
+
+        await listarAlertas();
+
+        tabelaAlertas
+            ?.querySelector(`[data-alerta-id="${alertaId}"]`)
+            ?.click();
+    } catch (error) {
+        console.error("Erro na requisição:", error);
+        confirmActionModal.close();
+        mostrarFeedback("Erro de comunicação com o servidor. Tente novamente.", "erro");
+    }
+}
     }
 }
 
@@ -498,6 +563,7 @@ formAlerta?.addEventListener("submit", async (event) => {
 
         mostrarFeedback(modoEdit ? "Alerta atualizado com sucesso." : "Alerta criado com sucesso.");
         document.dispatchEvent(new CustomEvent("alerta-salvo", { detail: data }));
+        document.dispatchEvent(new CustomEvent("alerta-salvo", { detail: data }));
         modalAlerta.close();
         formAlerta.reset();
 
@@ -517,10 +583,12 @@ formAlerta?.addEventListener("submit", async (event) => {
 });
 
 formAtenderResolverAlerta?.addEventListener("submit", (event) => {
+formAtenderResolverAlerta?.addEventListener("submit", (event) => {
     event.preventDefault();
 
     if (!alertaSelecionado) return;
 
+    abrirConfirmacao(alertaSelecionado.status === "EM_RESOLUCAO" ? "resolver" : "atender");
     abrirConfirmacao(alertaSelecionado.status === "EM_RESOLUCAO" ? "resolver" : "atender");
 });
 
