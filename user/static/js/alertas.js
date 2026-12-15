@@ -8,6 +8,7 @@ import {
     formatarData,
     preencherFormulario,
 } from "./utils.js";
+import { criarFiltros } from "./filtros.js";
 
 const tabelaAlertas = document.querySelector("#lista-alertas");
 const containerAlertas = document.querySelector("#container-tabela");
@@ -37,6 +38,58 @@ const podeEditarAlertas =
 let alertas = [];
 let alertaSelecionado = null;
 let modoEdit = false;
+
+const formFiltrosAlertas = document.querySelector("#filtros-alertas");
+const filtrosAlertas = formFiltrosAlertas && criarFiltros({
+    form: formFiltrosAlertas,
+    chips: document.querySelector("#chips-filtros-alertas"),
+    resumo: document.querySelector("#resumo-filtros-alertas"),
+    limpar: document.querySelector("#limpar-filtros-alertas"),
+    nomeItem: { singular: "alerta", plural: "alertas" },
+    filtros: [
+        {
+            chave: "codigo",
+            rotulo: "Código",
+            campo: document.querySelector("#filtro-alerta-codigo"),
+            valor: (alerta) => alerta.cano_detalhes?.codigo,
+        },
+        {
+            chave: "status",
+            rotulo: "Status",
+            campo: document.querySelector("#filtro-alerta-status"),
+            valor: (alerta) => alerta.status,
+            texto: (alerta) => alerta.status_display,
+        },
+        {
+            chave: "gravidade",
+            rotulo: "Gravidade",
+            campo: document.querySelector("#filtro-alerta-gravidade"),
+            valor: (alerta) => alerta.gravidade,
+            texto: (alerta) => alerta.gravidade_display,
+        },
+        {
+            chave: "tipo",
+            rotulo: "Tipo",
+            campo: document.querySelector("#filtro-alerta-tipo"),
+            valor: (alerta) => alerta.tipo,
+            texto: (alerta) => alerta.tipo_display,
+        },
+    ],
+    aoFiltrar: (filtrados, { filtrando }) => {
+        renderizarAlertas(filtrados, filtrando);
+
+        if (!alertaSelecionado) return;
+
+        const continuaVisivel = filtrados.some((alerta) => alerta.id === alertaSelecionado.id);
+        if (continuaVisivel) {
+            tabelaAlertas
+                ?.querySelector(`[data-alerta-id="${alertaSelecionado.id}"]`)
+                ?.classList.add("bg-yellow-400", "linha-selecionada");
+        } else {
+            fecharDetalheAlerta();
+        }
+    },
+});
 
 btnAlertar?.addEventListener("click", (event) => {
     event.preventDefault();
@@ -91,9 +144,14 @@ async function listarAlertas() {
             throw new Error("Erro ao buscar os alertas.");
         }
 
-        alertas = await response.json();
+        const data = await response.json();
+        alertas = Array.isArray(data) ? data : data.results ?? [];
 
-        renderizarAlertas(alertas);
+        if (filtrosAlertas) {
+            filtrosAlertas.definirItens(alertas);
+        } else {
+            renderizarAlertas(alertas);
+        }
     } catch (error) {
         console.error(error);
         mostrarFeedback("Não foi possível carregar os alertas.", "erro");
@@ -103,10 +161,23 @@ async function listarAlertas() {
 listarAlertas();
 
 
-function renderizarAlertas(alertas) {
+function renderizarAlertas(alertas, filtrando = false) {
     if (!tabelaAlertas) return;
 
     tabelaAlertas.innerHTML = "";
+
+    if (alertas.length === 0) {
+        const linhaVazia = document.createElement("tr");
+        const celulaVazia = document.createElement("td");
+        celulaVazia.className = "px-3 py-3 text-sm text-gray-500";
+        celulaVazia.colSpan = 5;
+        celulaVazia.textContent = filtrando
+            ? "Nenhum alerta encontrado com esses filtros."
+            : "Nenhum alerta cadastrado.";
+        linhaVazia.appendChild(celulaVazia);
+        tabelaAlertas.appendChild(linhaVazia);
+        return;
+    }
 
     alertas.forEach((alerta) => {
         const linha = document.createElement("tr");
@@ -218,7 +289,9 @@ tabelaAlertas?.addEventListener("click", (event) => {
     painelAlertas.classList.add("flex");
 });
 
-btnFCloseAlertaDetalhe?.addEventListener("click", (event) => {
+btnFCloseAlertaDetalhe?.addEventListener("click", fecharDetalheAlerta);
+
+function fecharDetalheAlerta() {
     painelAlertas.classList.remove("flex");
     painelAlertas.classList.add("hidden");
 
@@ -234,8 +307,7 @@ btnFCloseAlertaDetalhe?.addEventListener("click", (event) => {
 
     alertaSelecionado = null;
     btnExcluirAlerta?.classList.add("hidden");
-
-});
+}
 
 const ACOES_CONFIRMACAO = {
     excluir: {

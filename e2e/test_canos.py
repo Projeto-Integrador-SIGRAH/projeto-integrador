@@ -77,62 +77,72 @@ def test_aceita_resposta_paginada(logar, admin, criar_cano, url):
     expect(page.locator(f'#lista-canos tr[data-cano-id="{cano.id}"]')).to_be_visible()
 
 
-def test_filtros_priorizam_resultados_e_persistem_na_url(logar, admin, criar_cano, url):
+def test_filtros_aplicam_no_cliente_e_persistem_na_url(logar, admin, criar_cano, url):
     correspondente = criar_cano(codigo="A-1042", diametro_mm=150)
-    outro = criar_cano(codigo="B-1043", diametro_mm=100)
+    outro = criar_cano(codigo="B-1043", diametro_mm=100, status=Cano.Status.MANUTENCAO)
     page = abrir_canos(logar, admin, url)
 
-    filtro_id = page.locator("#filtro-id")
+    filtro_codigo = page.locator("#filtro-codigo")
     filtro_diametro = page.locator("#filtro-diametro")
-    expect(filtro_id.locator("option")).to_contain_text(
-        ["Todos os IDs", "A-1042", "B-1043"]
-    )
-    expect(filtro_diametro.locator("option")).to_contain_text(
-        ["Todos os Diâmetros", "100 mm", "150 mm"]
-    )
-    expect(page.locator("#filtro-material option")).to_contain_text(
+    filtro_status = page.locator("#filtro-status")
+    linhas = page.locator("#lista-canos tr[data-cano-id]")
+    resumo = page.locator("#resumo-filtros-canos")
+
+    expect(page.locator("#filtro-material option")).to_have_text(
         ["Todos os Materiais", "PVC"]
     )
-    expect(page.locator("#filtro-status option")).to_contain_text(
-        ["Todos os Status", "Disponível"]
+    expect(filtro_status.locator("option")).to_have_text(
+        ["Todos os Status", "Disponível", "Manutenção"]
     )
+    expect(resumo).to_be_hidden()
 
+    # Aplica ao mudar o select, sem precisar de botão, e esconde quem não bate.
     selecionar(page, outro)
-    filtro_id.select_option(correspondente.codigo)
-    filtro_diametro.select_option("100")
-    page.locator('#filtros-canos button[type="submit"]').click()
+    filtro_status.select_option("DISPONIVEL")
+    expect(linhas).to_have_count(1)
+    expect(linhas.first).to_have_attribute("data-cano-id", str(correspondente.id))
+    expect(resumo).to_have_text("Mostrando 1 de 2 canos")
+    expect(page.locator("#painel-detalhe")).to_be_hidden()
 
-    resumo = page.locator("#resumo-filtros-canos")
-    expect(resumo).to_contain_text(
-        "Nenhum cano encontrado com esses filtros. Mostrando 0 de 2 canos"
+    filtro_diametro.fill("100")
+    expect(linhas).to_have_count(0)
+    expect(page.locator("#lista-canos")).to_contain_text(
+        "Nenhum cano encontrado com esses filtros."
     )
-    linhas = page.locator("#lista-canos tr[data-cano-id]")
-    expect(linhas).to_have_count(2)
-    expect(linhas.nth(0)).to_have_class(re.compile("opacity-60"))
 
     page.get_by_role("button", name="Remover filtro Diâmetro: 100 mm").click()
-    expect(linhas.nth(0)).to_have_attribute("data-cano-id", str(correspondente.id))
-    expect(linhas.nth(1)).to_have_attribute("data-cano-id", str(outro.id))
-    expect(page.locator('#painel-detalhe [data-campo="diametro_mm"]')).to_have_text(
-        "100"
+    expect(filtro_diametro).to_have_value("")
+    expect(linhas).to_have_count(1)
+
+    # Código é busca parcial, sem diferenciar maiúsculas.
+    filtro_status.select_option("")
+    filtro_codigo.fill("b-10")
+    expect(linhas).to_have_count(1)
+    expect(linhas.first).to_have_attribute("data-cano-id", str(outro.id))
+    filtro_codigo.fill("")
+    filtro_status.select_option("DISPONIVEL")
+    expect(linhas).to_have_count(1)
+    assert page.evaluate("new URLSearchParams(location.search).get('status')") == (
+        "DISPONIVEL"
     )
-    assert page.evaluate("new URLSearchParams(location.search).get('id')") == "A-1042"
     assert (
         page.evaluate("new URLSearchParams(location.search).has('diametro')") is False
     )
 
     page.reload()
-    expect(filtro_id).to_have_value("A-1042")
-    expect(resumo).to_contain_text("Mostrando 1 de 2 canos com os filtros aplicados")
-    expect(page.locator("#lista-canos .linha-selecionada")).to_have_attribute(
-        "data-cano-id", str(correspondente.id)
+    expect(filtro_status).to_have_value("DISPONIVEL")
+    expect(linhas).to_have_count(1)
+    expect(page.locator("#chips-filtros-canos")).to_have_text(
+        re.compile("Status: Disponível")
     )
 
     page.locator("#limpar-filtros-canos").click()
-    expect(filtro_id).to_have_value("")
+    expect(filtro_status).to_have_value("")
     expect(page.locator("#chips-filtros-canos")).to_be_hidden()
+    expect(resumo).to_be_hidden()
     assert page.evaluate("location.search") == ""
-    expect(page.locator("#lista-canos tr[data-cano-id]")).to_have_count(2)
+    expect(linhas).to_have_count(2)
+    assert page.erros_js == []
 
 
 def test_erro_ao_listar_mostra_feedback(logar, admin, url):
