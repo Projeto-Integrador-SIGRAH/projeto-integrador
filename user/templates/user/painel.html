@@ -1,45 +1,52 @@
 {% extends 'base.html' %}
-{% block title %} Alertas {% endblock %}
+{% load static %}
+{% block title %} Painel {% endblock %}
 
 {% block content %}
     <section class="flex flex-col gap-6 p-6">
         <header class="flex items-center gap-4">
             <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">1000</span>
-                <p class="text-xs text-sky-950">Canos Cadastrados</p>
+                <span class="font-bold text-2xl text-sky-950">{{ canos_ativos }}</span>
+                <p class="text-xs text-sky-950">Canos Ativos</p>
             </div>
             <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">1000</span>
-                <p class="text-xs text-sky-950">Canos Cadastrados</p>
+                <span class="font-bold text-2xl text-sky-950">{{ alertas_pendentes }}</span>
+                <p class="text-xs text-sky-950">Alertas Pendentes</p>
             </div>
             <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">1000</span>
-                <p class="text-xs text-sky-950">Canos Cadastrados</p>
+                <span class="font-bold text-2xl text-sky-950">{{ canos_manutencao }}</span>
+                <p class="text-xs text-sky-950">Canos em Manutenção</p>
             </div>
             <div class="flex flex-col gap-1 bg-white border border-sky-800 border-l-3 px-4 py-3 rounded-xl w-full">
-                <span class="font-bold text-2xl text-sky-950">1000</span>
-                <p class="text-xs text-sky-950">Canos Cadastrados</p>
+                <span class="font-bold text-2xl text-sky-950">{{ alertas_gravidade_alta }}</span>
+                <p class="text-xs text-sky-950">Alertas de Gravidade Alta</p>
             </div>
         </header>
         <section class="flex flex-col gap-4">
             <p class="text-sm text-sky-950">Acesso rápido</p>
             <div class="flex gap-4">
-                <a href="#" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
+                <a href="{% url 'mapa:index' %}" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
                     <span class="font-bold text-sm text-black">Visualizar Mapa</span>
                     <p class="text-xs text-black">Área e encanamentos cadastrados</p>
                 </a>
-                <a href="#" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
-                    <span class="font-bold text-sm text-black">Visualizar Mapa</span>
-                    <p class="text-xs text-black">Área e encanamentos cadastrados</p>
+                {% if perms.canos.view_cano %}
+                <a href="{% url 'canos:canos' %}" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
+                    <span class="font-bold text-sm text-black">Buscar Cano</span>
+                    <p class="text-xs text-black">Consultar canos cadastrados</p>
                 </a>
-                <a href="#" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
-                    <span class="font-bold text-sm text-black">Visualizar Mapa</span>
-                    <p class="text-xs text-black">Área e encanamentos cadastrados</p>
-                </a> 
-                <a href="#" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
-                    <span class="font-bold text-sm text-black">Visualizar Mapa</span>
-                    <p class="text-xs text-black">Área e encanamentos cadastrados</p>
-                </a> 
+                {% endif %}
+                {% if perms.canos.add_cano %}
+                <a href="{% url 'mapa:index' %}?modo=desenho" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
+                    <span class="font-bold text-sm text-black">Desenhar Cano</span>
+                    <p class="text-xs text-black">Cadastrar novo trecho no mapa</p>
+                </a>
+                {% endif %}
+                {% if perms.user.can_access_admin_management %}
+                <a href="{% url 'user:aprovacoes' %}" class="flex flex-col gap-1 bg-sky-500 border border-sky-600 hover:bg-sky-700 transition duration-200 px-4 py-3 rounded-xl shadow-lg shadow-black/30 w-full">
+                    <span class="font-bold text-sm text-black">Aprovações</span>
+                    <p class="text-xs text-black">{% if aprovacoes_pendentes %}{{ aprovacoes_pendentes }} aprovaç{{ aprovacoes_pendentes|pluralize:"ão,ões" }} pendente{{ aprovacoes_pendentes|pluralize }}{% else %}Nenhuma aprovação pendente{% endif %}</p>
+                </a>
+                {% endif %}
             </div>
         </section>
         <section class="flex flex-col gap-4 items-start">
@@ -56,30 +63,26 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {% for cano in ultimos_canos %}
                         <tr class="border border-gray-200">
-                            <td class="px-3 py-3 text-sm">1</td>
-                            <td class="px-3 py-3">PVC</td>
-                            <td class="px-3 py-3 text-sm">75 mm</td>
-                            <td class="px-3 py-3 text-sm"><span class="bg-green-100 px-2 py-1 border border-green-600 rounded-2xl text-sm text-green-600">Ativo</span> </td>
-                            <td class="px-3 py-3 text-sm">28/09/2026</td>
+                            <td class="px-3 py-3 text-sm">{{ cano.codigo }}</td>
+                            <td class="px-3 py-3">{{ cano.material }}</td>
+                            <td class="px-3 py-3 text-sm">{{ cano.diametro_mm }} mm</td>
+                            <td class="px-3 py-3 text-sm"><span class="px-2 py-1 border rounded-2xl text-sm" data-cores="status-cano" data-codigo="{{ cano.status }}">{{ cano.get_status_display }}</span> </td>
+                            <td class="px-3 py-3 text-sm">{{ cano.criado_em|date:"d/m/Y" }}</td>
                         </tr>
+                        {% empty %}
                         <tr class="border border-gray-200">
-                            <td class="px-3 py-3 text-sm">1</td>
-                            <td class="px-3 py-3">PVC</td>
-                            <td class="px-3 py-3 text-sm">75 mm</td>
-                            <td class="px-3 py-3 text-sm"><span class="bg-green-100 px-2 py-1 border border-green-600 rounded-2xl text-sm text-green-600">Ativo</span> </td>
-                            <td class="px-3 py-3 text-sm">28/09/2026</td>
+                            <td colspan="5" class="px-3 py-3 text-sm text-center text-gray-500">Nenhum cano cadastrado.</td>
                         </tr>
-                        <tr class="border border-gray-200">
-                            <td class="px-3 py-3 text-sm">1</td>
-                            <td class="px-3 py-3">PVC</td>
-                            <td class="px-3 py-3 text-sm">75 mm</td>
-                            <td class="px-3 py-3 text-sm"><span class="bg-green-100 px-2 py-1 border border-green-600 rounded-2xl text-sm text-green-600">Ativo</span> </td>
-                            <td class="px-3 py-3 text-sm">28/09/2026</td>
-                        </tr>
+                        {% endfor %}
                     </tbody>
                 </table>
             </div>
         </section>
     </section>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script type="module" src="{% static 'js/painel.js' %}"></script>
 {% endblock %}

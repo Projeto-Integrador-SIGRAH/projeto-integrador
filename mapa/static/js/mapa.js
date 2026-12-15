@@ -412,6 +412,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    if (new URLSearchParams(window.location.search).get("modo") === "desenho") {
+        addCanoButton?.click();
+    }
+
     encanamentoLayerCheckbox.addEventListener('change', function() {
         if (this.checked) {
             getAllCanos();
