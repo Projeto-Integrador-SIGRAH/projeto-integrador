@@ -58,7 +58,7 @@ ROOT_URLCONF = "core.urls"
 
 DJANGO_ICONS = {
     "RENDERERS": {
-        "custom-svg": "user.renderers.CustomSvgRenderer",
+        "custom-svg": "core.renderers.CustomSvgRenderer",
     },
     "ICONS": {
         "alert": {"name": "alert", "renderer": "custom-svg", "title": "Alerta"},
@@ -67,6 +67,13 @@ DJANGO_ICONS = {
         "edit": {"name": "edit", "renderer": "custom-svg", "title": "Editar"},
         "search": {"name": "search", "renderer": "custom-svg", "title": "Pesquisar"},
         "plus": {"name": "plus", "renderer": "custom-svg", "title": "Adicionar"},
+        "close": {"name": "close", "renderer": "custom-svg", "title": "Fechar"},
+        "arrow-left": {
+            "name": "arrow-left",
+            "renderer": "custom-svg",
+            "title": "Voltar",
+        },
+        "trash": {"name": "trash", "renderer": "custom-svg", "title": "Excluir"},
     },
 }
 
@@ -165,9 +172,18 @@ STORAGES = {
 
 MAILERS = {
     "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        "BACKEND": os.getenv("EMAIL_BACKEND"),
+        "OPTIONS": {
+            "host": os.getenv("EMAIL_HOST"),
+            "port": int(os.getenv("EMAIL_PORT")) if os.getenv("EMAIL_PORT") else None,
+            "use_tls": os.getenv("EMAIL_USE_TLS") == "True",
+            "username": os.getenv("EMAIL_HOST_USER"),
+            "password": os.getenv("EMAIL_HOST_PASSWORD"),
+        },
     },
 }
+
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 
 # Auth
 LOGIN_URL = "user:login"
@@ -197,6 +213,10 @@ REST_FRAMEWORK = {
         # https://www.django-rest-framework.org/api-guide/permissions/#setting-the-permission-policy
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # https://www.django-rest-framework.org/api-guide/throttling/#scopedratethrottle
+    "DEFAULT_THROTTLE_RATES": {
+        "password_reset_request": "5/hour",
+    },
 }
 
 # https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html

@@ -7,28 +7,19 @@
     <section class="flex flex-col gap-4 p-6">
         <h1 class="text-xl font-bold text-sky-950">Canos</h1>
 
-        <section class="flex items-center gap-4 text-sm">
-            <select name="cano" id="cano" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option value="">Todos os IDs</option>
+        <form id="filtros-canos" class="flex items-center gap-4 text-sm">
+            <input type="text" name="codigo" id="filtro-codigo" placeholder="Código" autocomplete="off" class="rounded-lg border border-gray-300 px-2 py-1 w-full">
+            <select name="material" id="filtro-material" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todos os Materiais</option>
             </select>
-            <select name="material" id="material" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option>Todos os Materiais</option>
+            <select name="status" id="filtro-status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todos os Status</option>
             </select>
-            <select name="status" id="status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option>Todos os Status</option>
-            </select>
-            <select name="diamentro" id="diamentro" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option>Todos os Diâmetros</option>
-            </select>
-            <div class="flex gap-4 items-center">
-                <a href="#" class="text-white font-bold bg-sky-800 hover:bg-sky-900 transition duration-200 rounded-2xl px-8 py-1 drop-shadow-lg w-full">Filtrar</a>
-                <a href="#" class="flex text-sky-800 whitespace-nowrap">Limpar Filtros</a>
-            </div>
-        </section>
+            <input type="text" inputmode="numeric" name="diametro" id="filtro-diametro" placeholder="Diâmetro (mm)" autocomplete="off" class="rounded-lg border border-gray-300 px-2 py-1 w-full">
+            <a id="limpar-filtros-canos" href="#" class="flex text-sky-800 whitespace-nowrap">Limpar Filtros</a>
+        </form>
 
-        <div class="flex gap-4 text-sm">
-            <p class="flex items-center px-3 py-1 bg-sky-200 rounded-2xl">Status: Ativo</p>
-        </div>
+        <div id="chips-filtros-canos" class="hidden flex gap-4 text-sm" aria-label="Filtros ativos"></div>
 
         <section class="flex gap-4 items-start">
             <div id="container-tabela"
@@ -36,7 +27,7 @@
                 <table class="w-full text-left">
                     <thead class="border border-gray-200">
                         <tr class="border border-gray-300">
-                            <th class="px-3 py-2 font-semibold text-gray-600">ID</th>
+                            <th class="px-3 py-2 font-semibold text-gray-600">Código</th>
                             <th class="px-3 py-2 font-semibold text-gray-600">Material</th>
                             <th class="px-3 py-2 font-semibold text-gray-600">Diâmetro</th>
                             <th class="px-3 py-2 font-semibold text-gray-600">Status</th>
@@ -44,10 +35,13 @@
                         </tr>
                     </thead>
                     <tbody id="lista-canos"
-                    data-api-url="{% url 'api:cano-list' %}">
+                    data-api-url="{% url 'api:cano-list' %}"
+                    data-alertas-api-url="{% url 'api:alerta-list' %}"
+                    data-can-delete="{{ perms.canos.delete_cano|yesno:'true,false' }}">
 
                     </tbody>
                 </table>
+                <p id="resumo-filtros-canos" class="hidden px-3 py-2 text-sm text-gray-600" aria-live="polite"></p>
             </div>
 
             {% include "canos/partials/cano_detail.html" %}
@@ -61,7 +55,10 @@
         {% endif %}
     </section>
     {% include "canos/partials/modal_cadastro_canos.html" %}
+    {% include "alertas/partials/modal_cadastro_alertas.html" %}
+    {% include 'partials/confirm_action.html' with title="Excluir Cano" message="Tem certeza que deseja excluir esse Cano?" confirm_label="Excluir" %}
 {% endblock %}
 {% block extra_scripts %}
-    <script src="{% static 'js/cano.js' %}"></script>
+    <script type="module" src="{% static 'js/cano.js' %}"></script>
+    <script type="module" src="{% static 'js/alertas.js' %}"></script>
 {% endblock %}

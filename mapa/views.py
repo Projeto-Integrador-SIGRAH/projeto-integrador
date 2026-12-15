@@ -1,6 +1,7 @@
+from alertas.forms import AlertaForm
+from canos.forms import CanoForm
 from core.views import AuthenticatedView
 
-from canos.forms import CanoForm
 
 class IndexView(AuthenticatedView):
     template_name = "mapa/mapa.html"
@@ -8,4 +9,5 @@ class IndexView(AuthenticatedView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["form"] = CanoForm()
+        context["alerta_form"] = AlertaForm()
         return context

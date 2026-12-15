@@ -1,10 +1,11 @@
-from django.urls import reverse
-from core.views import AuthenticatedView
-from django.views.generic import TemplateView
 from django.contrib.auth.mixins import PermissionRequiredMixin
+from django.urls import reverse
+from django.views.generic import TemplateView
 
+from core.views import AuthenticatedView
 from user.permissions import GROUPS_TYPE
 
+from .dashboard import get_dashboard_context
 from .forms import UserLoginForm, UserRegistrationForm
 
 
@@ -44,7 +45,16 @@ class PainelView(PermissionRequiredMixin, AuthenticatedView):
     template_name = "user/painel.html"
     permission_required = "user.can_access_admin_panel"
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(get_dashboard_context())
+        return context
+
 
 class AprovacoesView(PermissionRequiredMixin, AuthenticatedView):
     template_name = "user/aprovações.html"
     permission_required = "user.can_access_admin_management"
+
+
+class ResetPasswordView(TemplateView):
+    template_name = "user/reset_password.html"

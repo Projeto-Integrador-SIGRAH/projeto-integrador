@@ -24,3 +24,26 @@ dependencies = [
 [tool.ruff.lint.per-file-ignores]
 # Ignora o erro B006 (valor padrão mutável) e RUF012 em todas as migrações do Django/Alembic
 "**/migrations/*" = ["B006", "RUF012"]
+
+[dependency-groups]
+dev = [
+    "coverage>=7.18.0",
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+    "pytest-playwright>=0.10.0",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "core.settings"
+testpaths = ["e2e"]
+python_files = ["test_*.py"]
+addopts = "--strict-markers"
+
+[tool.coverage.run]
+branch = true
+source = ["alertas", "api", "canos", "core", "mapa", "user"]
+omit = ["*/migrations/*", "*/tests/*", "*/tests.py", "e2e/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true

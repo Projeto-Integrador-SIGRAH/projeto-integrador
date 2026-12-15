@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
   group: production-deploy
@@ -12,6 +13,10 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  IMAGE_NAME: adryan1928/projeto-integrador
+  DEPLOY_DIR: /opt/projeto-integrador
 
 jobs:
   deploy:
@@ -37,77 +42,92 @@ jobs:
           context: .
           file: Dockerfile.prod
           push: true
+          platforms: linux/amd64
           tags: |
-            adryan1928/projeto-integrador:latest
-            adryan1928/projeto-integrador:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
 
+      - name: Configure known hosts
+        env:
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Copy compose file to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          scp -o StrictHostKeyChecking=yes \
+            docker-compose.prod.yml \
+            "$EC2_USER@$EC2_HOST:$DEPLOY_DIR/docker-compose.prod.yml"
+
       - name: Deploy to EC2
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
-          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
-          IMAGE_TAG: ${{ github.sha }}
+          IMAGE: ${{ env.IMAGE_NAME }}:${{ github.sha }}
         run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-
-          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-
           ssh -o StrictHostKeyChecking=yes \
             "$EC2_USER@$EC2_HOST" \
-            "IMAGE_TAG='$IMAGE_TAG' bash -s" <<'REMOTE'
-              set -euxo pipefail
+            "IMAGE='$IMAGE' DEPLOY_DIR='$DEPLOY_DIR' bash -s" <<'REMOTE'
+              set -euo pipefail
 
-              cd /opt/projeto-integrador
+              cd "$DEPLOY_DIR"
 
-              # Define a imagem correspondente ao commit que disparou o deploy.
-              export DOCKERHUB_IMAGE="adryan1928/projeto-integrador:${IMAGE_TAG}"
+              if [ ! -f .env.prod ]; then
+                echo "Arquivo .env.prod não encontrado em $DEPLOY_DIR" >&2
+                exit 1
+              fi
+
+              # A variável exportada no shell tem prioridade sobre o valor
+              # de DOCKERHUB_IMAGE no .env.prod, então o deploy sempre usa
+              # a imagem do commit que disparou o workflow.
+              export DOCKERHUB_IMAGE="$IMAGE"
+
+              compose() {
+                docker compose \
+                  --env-file .env.prod \
+                  -f docker-compose.prod.yml \
+                  "$@"
+              }
 
               echo "Imagem que será utilizada:"
-              docker compose \
-              --env-file .env.prod \
-              -f docker-compose.prod.yml \
-              config --images
+              compose config --images
 
               echo "Baixando nova imagem..."
-              docker compose \
-                --env-file .env.prod \
-                -f docker-compose.prod.yml \
-                pull web
+              compose pull web
 
               echo "Iniciando PostgreSQL..."
-              docker compose \
-                --env-file .env.prod \
-                -f docker-compose.prod.yml \
-                up -d --wait db
+              compose up -d --wait db
 
               echo "Executando migrations..."
-              docker compose \
-                --env-file .env.prod \
-                -f docker-compose.prod.yml \
-                run --rm web python manage.py migrate
+              compose run --rm --no-deps web python manage.py migrate --noinput
 
               echo "Atualizando aplicação..."
-              docker compose \
-                --env-file .env.prod \
-                -f docker-compose.prod.yml \
-                up -d --no-deps --force-recreate --wait web
+              compose up -d --no-deps --force-recreate --wait web
 
               echo "Verificando containers..."
-              docker compose \
-                --env-file .env.prod \
-                -f docker-compose.prod.yml \
-                ps
+              compose ps
 
-              echo "Verificando imagem utilizada..."
-              docker inspect projeto-integrador-web \
-                --format='Imagem: {{.Image}} | Criado em: {{.Created}}'
+              echo "Conferindo a imagem do container web..."
+              RUNNING_IMAGE="$(docker inspect projeto-integrador-web --format '{{.Config.Image}}')"
+              echo "Em execução: $RUNNING_IMAGE"
+              if [ "$RUNNING_IMAGE" != "$IMAGE" ]; then
+                echo "O container web não está com a imagem esperada ($IMAGE)" >&2
+                exit 1
+              fi
+
+              echo "Removendo imagens antigas..."
+              docker image prune -af --filter "until=168h" || true
 
               echo "Deploy concluído!"
           REMOTE
