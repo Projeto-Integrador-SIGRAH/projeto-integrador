@@ -6,7 +6,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-  workflow_dispatch:
 
 concurrency:
   group: production-deploy
@@ -14,10 +13,6 @@ concurrency:
 
 permissions:
   contents: read
-
-env:
-  IMAGE_NAME: adryan1928/projeto-integrador
-  DEPLOY_DIR: /opt/projeto-integrador
 
 env:
   IMAGE_NAME: adryan1928/projeto-integrador
@@ -48,10 +43,7 @@ jobs:
           file: Dockerfile.prod
           push: true
           platforms: linux/amd64
-          platforms: linux/amd64
           tags: |
-            ${{ env.IMAGE_NAME }}:latest
-            ${{ env.IMAGE_NAME }}:${{ github.sha }}
             ${{ env.IMAGE_NAME }}:latest
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
@@ -60,7 +52,6 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
 
-      - name: Configure known hosts
       - name: Configure known hosts
         env:
           EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
@@ -85,27 +76,10 @@ jobs:
           EC2_USER: ${{ secrets.EC2_USER }}
           IMAGE: ${{ env.IMAGE_NAME }}:${{ github.sha }}
         run: |
-      - name: Copy compose file to EC2
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-        run: |
-          scp -o StrictHostKeyChecking=yes \
-            docker-compose.prod.yml \
-            "$EC2_USER@$EC2_HOST:$DEPLOY_DIR/docker-compose.prod.yml"
-
-      - name: Deploy to EC2
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          IMAGE: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-        run: |
           ssh -o StrictHostKeyChecking=yes \
             "$EC2_USER@$EC2_HOST" \
             "IMAGE='$IMAGE' DEPLOY_DIR='$DEPLOY_DIR' bash -s" <<'REMOTE'
               set -euo pipefail
-            "IMAGE='$IMAGE' DEPLOY_DIR='$DEPLOY_DIR' bash -s" <<'REMOTE'
-              set -euo pipefail
 
               cd "$DEPLOY_DIR"
 
@@ -118,27 +92,7 @@ jobs:
               # de DOCKERHUB_IMAGE no .env.prod, então o deploy sempre usa
               # a imagem do commit que disparou o workflow.
               export DOCKERHUB_IMAGE="$IMAGE"
-              cd "$DEPLOY_DIR"
 
-              if [ ! -f .env.prod ]; then
-                echo "Arquivo .env.prod não encontrado em $DEPLOY_DIR" >&2
-                exit 1
-              fi
-
-              # A variável exportada no shell tem prioridade sobre o valor
-              # de DOCKERHUB_IMAGE no .env.prod, então o deploy sempre usa
-              # a imagem do commit que disparou o workflow.
-              export DOCKERHUB_IMAGE="$IMAGE"
-
-              compose() {
-                docker compose \
-                  --env-file .env.prod \
-                  -f docker-compose.prod.yml \
-                  "$@"
-              }
-
-              echo "Imagem que será utilizada:"
-              compose config --images
               compose() {
                 docker compose \
                   --env-file .env.prod \
@@ -151,10 +105,8 @@ jobs:
 
               echo "Baixando nova imagem..."
               compose pull web
-              compose pull web
 
               echo "Iniciando PostgreSQL..."
-              compose up -d --wait db
               compose up -d --wait db
 
               echo "Executando migrations..."
@@ -162,21 +114,8 @@ jobs:
 
               echo "Atualizando aplicação..."
               compose up -d --no-deps --force-recreate --wait web
-              compose up -d --no-deps --force-recreate --wait web
 
               echo "Verificando containers..."
-              compose ps
-
-              echo "Conferindo a imagem do container web..."
-              RUNNING_IMAGE="$(docker inspect projeto-integrador-web --format '{{.Config.Image}}')"
-              echo "Em execução: $RUNNING_IMAGE"
-              if [ "$RUNNING_IMAGE" != "$IMAGE" ]; then
-                echo "O container web não está com a imagem esperada ($IMAGE)" >&2
-                exit 1
-              fi
-
-              echo "Removendo imagens antigas..."
-              docker image prune -af --filter "until=168h" || true
               compose ps
 
               echo "Conferindo a imagem do container web..."
