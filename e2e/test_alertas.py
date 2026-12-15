@@ -87,6 +87,40 @@ def test_ordem_abertos_primeiro_e_por_gravidade(
     assert set(fechados) == {resolvido_alta.id, cancelado_alta.id}
 
 
+def test_filtros_de_alertas_no_cliente(logar, cidadao, criar_cano, criar_alerta, url):
+    cano_a = criar_cano(codigo="A-1")
+    cano_b = criar_cano(codigo="B-2")
+    vazamento = criar_alerta(cano_a, gravidade="ALTA", tipo="VAZAMENTO")
+    entupimento = criar_alerta(cano_b, gravidade="BAIXA", tipo="ENTUPIMENTO")
+    page = abrir_alertas(logar, cidadao, url)
+
+    linhas = page.locator("#lista-alertas tr[data-alerta-id]")
+    expect(linhas).to_have_count(2)
+    expect(page.locator("#filtro-alerta-gravidade option")).to_have_text(
+        ["Todas as Gravidades", "Alta", "Baixa"]
+    )
+
+    selecionar(page, entupimento)
+    page.locator("#filtro-alerta-tipo").select_option("VAZAMENTO")
+    expect(linhas).to_have_count(1)
+    expect(linhas.first).to_have_attribute("data-alerta-id", str(vazamento.id))
+    expect(page.locator("#painel-detalhe")).to_be_hidden()
+    expect(page.locator("#resumo-filtros-alertas")).to_have_text(
+        "Mostrando 1 de 2 alertas"
+    )
+
+    page.locator("#filtro-alerta-codigo").fill("b-2")
+    expect(page.locator("#lista-alertas")).to_contain_text(
+        "Nenhum alerta encontrado com esses filtros."
+    )
+
+    page.locator("#limpar-filtros-alertas").click()
+    expect(linhas).to_have_count(2)
+    expect(page.locator("#chips-filtros-alertas")).to_be_hidden()
+    assert page.evaluate("location.search") == ""
+    assert page.erros_js == []
+
+
 def test_erro_ao_listar_alertas(logar, cidadao, url):
     page = logar(cidadao)
     falhar_api(page, "**/api/alertas/")

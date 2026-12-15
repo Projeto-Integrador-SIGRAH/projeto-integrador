@@ -7,28 +7,21 @@
     <section class="flex flex-col gap-4 p-6">
         <h1 class="text-xl font-bold text-sky-950">Alertas</h1>
 
-        <section class="flex items-center gap-4 text-sm">
-            <select name="codigo-cano" id="codigo-cano" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option value="">Todos os Códigos</option>
+        <form id="filtros-alertas" class="flex items-center gap-4 text-sm">
+            <input type="text" name="codigo" id="filtro-alerta-codigo" placeholder="Código do cano" autocomplete="off" class="rounded-lg border border-gray-300 px-2 py-1 w-full">
+            <select name="status" id="filtro-alerta-status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todos os Status</option>
             </select>
-            <select name="status" id="status" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option>Todos os Status</option>
+            <select name="gravidade" id="filtro-alerta-gravidade" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todas as Gravidades</option>
             </select>
-            <select name="gravidade" id="gravidade" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option>Todas as Gravidades</option>
+            <select name="tipo" id="filtro-alerta-tipo" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
+                <option value="">Todos os Tipos</option>
             </select>
-            <select name="tipo" id="tipo" class="appearance-none rounded-lg border border-gray-300 px-2 py-1 w-full">
-                <option>Todos os Tipos</option>
-            </select>
-            <div class="flex gap-4 items-center">
-                <a href="#" class="text-white font-bold bg-sky-800 hover:bg-sky-900 transition duration-200 rounded-2xl px-8 py-1 drop-shadow-lg w-full">Filtrar</a>
-                <a href="#" class="flex text-sky-800 whitespace-nowrap">Limpar Filtros</a>
-            </div>
-        </section>
+            <a id="limpar-filtros-alertas" href="#" class="flex text-sky-800 whitespace-nowrap">Limpar Filtros</a>
+        </form>
 
-        <div class="flex gap-4 text-sm">
-            <p class="flex items-center px-3 py-1 bg-sky-200 rounded-2xl">Status: Enviado</p>
-        </div>
+        <div id="chips-filtros-alertas" class="hidden flex gap-4 text-sm" aria-label="Filtros ativos"></div>
 
         <section class="flex gap-4 items-start">
             <div id="container-tabela" class="overflow-hidden rounded-lg border border-gray-200 w-full bg-white">
@@ -45,6 +38,7 @@
                     <tbody id="lista-alertas" data-api-url="{% url 'api:alerta-list' %}" data-user-id="{{ request.user.id }}"
                     data-can-edit="{{ perms.alertas.change_alerta|yesno:'true,false' }}"> </tbody>
                 </table>
+                <p id="resumo-filtros-alertas" class="hidden px-3 py-2 text-sm text-gray-600" aria-live="polite"></p>
             </div>
 
             {% include "alertas/partials/alerta_detail.html" %}
